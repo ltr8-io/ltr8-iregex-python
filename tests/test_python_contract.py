@@ -1,0 +1,125 @@
+"""
+What Python asks of a value beyond the I-Regexp contract: an `IRegex` is equal to another parsed
+from the same text and judged by the same source, and hashes alike; its `repr` is the call that
+makes it, safe to log; it refuses an argument of the wrong type rather than misreading it; and it
+and its refusal survive `pickle` and `copy`.
+"""
+
+import copy
+import pickle
+import unicodedata
+from typing import Any, cast
+
+import pytest
+
+from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from tests.helpers import refusal
+
+
+def _category(ch: str) -> str:
+    return unicodedata.category(ch)
+
+
+def _another_category(ch: str) -> str:
+    return unicodedata.category(ch)
+
+
+def test_is_equal_when_pattern_and_category_source_are_equal() -> None:
+    assert parse_iregex("[a-z]+") == parse_iregex("[a-z]+")
+    assert hash(parse_iregex("[a-z]+")) == hash(parse_iregex("[a-z]+"))
+    assert parse_iregex("[a-z]+") != parse_iregex("[a-z]*")
+    assert parse_iregex("\\p{L}", unicodedata.category) == parse_iregex("\\p{L}")
+
+    assert parse_iregex("\\p{L}", _category) == parse_iregex("\\p{L}", _category)
+    assert hash(parse_iregex("\\p{L}", _category)) == hash(parse_iregex("\\p{L}", _category))
+    # A function is equal only to itself, so another one names another source, whatever it answers.
+    assert parse_iregex("\\p{L}") != parse_iregex("\\p{L}", _category)
+    assert parse_iregex("\\p{L}", _category) != parse_iregex("\\p{L}", _another_category)
+    # A bound method is equal to another binding of the same method to the same object.
+    old = unicodedata.ucd_3_2_0
+    assert parse_iregex("\\p{L}", old.category) == parse_iregex("\\p{L}", old.category)
+    assert hash(parse_iregex("\\p{L}", old.category)) == hash(parse_iregex("\\p{L}", old.category))
+
+    assert parse_iregex("a") != cast(Any, "a")
+
+
+def test_serves_as_a_key() -> None:
+    by_pattern = {parse_iregex("[a-z]+"): "letters", parse_iregex("[0-9]+"): "digits"}
+    assert by_pattern[parse_iregex("[a-z]+")] == "letters"
+    assert by_pattern[parse_iregex("[0-9]+")] == "digits"
+    assert parse_iregex("[a-z]+", _category) not in by_pattern
+
+
+def test_shows_the_call_that_makes_it() -> None:
+    assert repr(parse_iregex("[a-z]+")) == "parse_iregex('[a-z]+')"
+
+
+def test_shows_a_line_break_and_a_bidirectional_control_as_escapes() -> None:
+    shown = repr(parse_iregex("a\u202e\nb"))
+    assert shown == "parse_iregex('a\\u202e\\nb')"
+    assert "\u202e" not in shown
+    assert "\n" not in shown
+
+
+@pytest.mark.parametrize("pattern", [None, b"a", 1], ids=repr)
+def test_refuses_a_pattern_that_is_no_str(pattern: object) -> None:
+    with pytest.raises(TypeError):
+        parse_iregex(cast(Any, pattern))
+
+
+@pytest.mark.parametrize("source", [None, "Lu"], ids=repr)
+def test_refuses_a_category_source_that_cannot_be_called(source: object) -> None:
+    with pytest.raises(TypeError):
+        parse_iregex("\\p{L}", cast(Any, source))
+
+
+@pytest.mark.parametrize("text", [None, b"a"], ids=repr)
+def test_refuses_an_input_that_is_no_str(text: object) -> None:
+    regex = parse_iregex("a")
+    with pytest.raises(TypeError):
+        regex.matches(cast(Any, text))
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_pickles_by_its_pattern_and_source(protocol: int) -> None:
+    regex = parse_iregex("[a-z]+(\\p{Nd})?")
+    restored = pickle.loads(pickle.dumps(regex, protocol))
+    assert isinstance(restored, IRegex)
+    assert restored == regex
+    assert restored.pattern == regex.pattern
+    for text in ["abc1", "abc12", "", "a", "1", "abc\u0665"]:
+        assert restored.matches(text) is regex.matches(text), text
+
+
+def test_is_its_own_copy() -> None:
+    regex = parse_iregex("[a-z]+")
+    assert copy.copy(regex) is regex
+    assert copy.deepcopy(regex) is regex
+    assert copy.deepcopy([regex])[0] is regex
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_pickles_a_refusal_whole(protocol: int) -> None:
+    error = refusal("ab\\d")
+    restored = pickle.loads(pickle.dumps(error, protocol))
+    assert type(restored) is IRegexSyntaxError
+    assert restored.description == "'\\d' is not a valid I-Regexp escape"
+    assert restored.pattern == "ab\\d"
+    assert restored.position == 2
+    assert str(restored) == str(error)
+    assert str(restored) == "'\\d' is not a valid I-Regexp escape (at position 2 in \"ab\\d\")"
+
+
+def test_unpickles_a_refusal_by_constructing_it() -> None:
+    error = refusal("ab\\d")
+    reduced = error.__reduce__()
+    assert isinstance(reduced, tuple)
+    assert reduced[:2] == (IRegexSyntaxError, ("'\\d' is not a valid I-Regexp escape", "ab\\d", 2))
+
+
+def test_constructs_a_refusal_from_a_description_a_pattern_and_a_position() -> None:
+    error = IRegexSyntaxError("not wanted", "a\nb", 1)
+    assert error.description == "not wanted"
+    assert error.pattern == "a\nb"
+    assert error.position == 1
+    assert str(error) == 'not wanted (at position 1 in "a\\u000Ab")'

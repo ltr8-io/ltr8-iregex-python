@@ -1,0 +1,72 @@
+import sys
+import unicodedata
+from collections.abc import Callable
+from types import FrameType
+
+import pytest
+
+from ltr8.iregex import GeneralCategorySource, IRegexSyntaxError, parse_iregex
+
+_MASK = 0xFFFFFFFF
+
+
+def refusal(
+    pattern: str, general_category: GeneralCategorySource = unicodedata.category
+) -> IRegexSyntaxError:
+    """The refusal `parse_iregex` makes of `pattern`; fails where it makes none."""
+    try:
+        parse_iregex(pattern, general_category)
+    except IRegexSyntaxError as error:
+        return error
+    pytest.fail(f"expected {pattern[:80]!r} to be refused")
+
+
+def _imul(a: int, b: int) -> int:
+    return (a * b) & _MASK
+
+
+class Random:
+    """
+    A deterministic source of pseudo-random numbers (mulberry32), so that a test over random
+    patterns generates the same ones on every run and every host. Each step is kept to 32 unsigned
+    bits, which makes the sequence for a seed the one the sibling implementations' suites draw, so
+    their statistical bounds hold for the same patterns here.
+    """
+
+    def __init__(self, seed: int) -> None:
+        self._state = seed & _MASK
+
+    def next(self) -> float:
+        """A number in `[0, 1)`, a multiple of 2**-32."""
+        self._state = (self._state + 0x6D2B79F5) & _MASK
+        t = self._state
+        t = _imul(t ^ (t >> 15), t | 1)
+        t ^= (t + _imul(t ^ (t >> 7), t | 61)) & _MASK
+        return (t ^ (t >> 14)) / 0x100000000
+
+    def next_int(self, bound: int) -> int:
+        """An integer in `[0, bound)`."""
+        return int(self.next() * bound)
+
+    def next_boolean(self) -> bool:
+        return self.next() < 0.5
+
+
+def on_a_small_stack(task: Callable[[], None]) -> None:
+    """
+    Runs `task` with the recursion limit 64 frames above the depth it is called at, so that a test
+    of stack depth fails here with a `RecursionError` rather than passing on whatever limit the
+    test runner leaves: a walk that recurses once per group of a 1,000-deep nest, or once per
+    element of a long run, cannot finish in 64 frames.
+    """
+    depth = 0
+    frame: FrameType | None = sys._getframe()
+    while frame is not None:
+        depth += 1
+        frame = frame.f_back
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(depth + 64)
+    try:
+        task()
+    finally:
+        sys.setrecursionlimit(limit)
