@@ -31,10 +31,10 @@ Of the project's rules, three bear on every change here:
   and never by what another port answers. The conformance suite finds a disagreement; it does not
   say which port is wrong.
 - **A change starts from an issue at the hub**, which a commit and a pull request name as
-  `Refs ltr8-io/ltr8-iregex#N` and never close: an issue that names ports is closed at the hub,
-  when its fix is released in every port it names. A change of prose alone, the README,
-  `CLAUDE.md` or a comment, needs no issue and does not move the project version; it goes through a
-  pull request like any other, and what a registry shows of it changes with the next release.
+  `Refs ltr8-io/ltr8-iregex#N` and never close: the hub closes an issue, by the rule of its
+  `CLAUDE.md`, Issues. A change of prose alone, the README, `CLAUDE.md` or a comment, needs no
+  issue and does not move the project version; it goes through a pull request like any other, and
+  what a registry shows of it changes with the next release.
   Issues are off in this repository, and third parties cannot open pull requests here
   (`CONTRIBUTING.md`): a change is made in every port at once.
 - **The version is the project's.** The same number means the same behaviour in every port, and a
