@@ -458,9 +458,9 @@ class _Parser:
         value = 0
         while (c := self.current()) in _DIGITS:
             value = value * 10 + ord(c) - 0x30
-            # The ceiling is the largest 32-bit signed integer, the one the Java and TypeScript
-            # libraries refuse past, so a quantity is refused alike by all three; it also keeps a
-            # pattern of many digits from building a large number.
+            # The ceiling is the largest 32-bit signed integer, the project's, so a quantity is
+            # refused alike by every port; it also keeps a pattern of many digits from building a
+            # large number.
             if value > 0x7FFF_FFFF:
                 raise self.error("quantifier is too large", start)
             self.pos += 1

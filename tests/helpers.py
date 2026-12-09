@@ -29,8 +29,8 @@ class Random:
     """
     A deterministic source of pseudo-random numbers (mulberry32), so that a test over random
     patterns generates the same ones on every run and every host. Each step is kept to 32 unsigned
-    bits, which makes the sequence for a seed the one the sibling implementations' suites draw, so
-    their statistical bounds hold for the same patterns here.
+    bits, which makes the sequence for a seed mulberry32's own, the one the TypeScript port's tests
+    draw from the same generator, so a seed names the same random patterns in both.
     """
 
     def __init__(self, seed: int) -> None:
