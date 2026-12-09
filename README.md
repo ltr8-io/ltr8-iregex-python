@@ -335,7 +335,8 @@ interpreter `PYTHON` names, `python3` when it names none.
 
 This library is the Python port of the ltr8-iregex project, whose hub is
 [ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
-alike, and the same version number means the same behaviour in each.
+alike, and the same version number means the same behaviour in each. The project's documentation
+is published at https://ltr8.io.
 
 A problem with this library is reported at the hub's
 [issues](https://github.com/ltr8-io/ltr8-iregex/issues). Pull requests are not accepted here: the
@@ -353,6 +354,8 @@ constrain text with I-Regexp patterns. It is a port of the Java library
 of TSON and is useful without it.
 
 ## Licence
+
+Copyright (c) 2026, Litterat Pty Ltd.
 
 Apache License 2.0; see [LICENSE](LICENSE).
 
