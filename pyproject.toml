@@ -33,7 +33,7 @@ dependencies = []
 Homepage = "https://github.com/ltr8-io/ltr8-iregex-python#readme"
 Author = "https://litterat.io/"
 Repository = "https://github.com/ltr8-io/ltr8-iregex-python"
-Issues = "https://github.com/ltr8-io/ltr8-iregex-python/issues"
+Issues = "https://github.com/ltr8-io/ltr8-iregex/issues"
 
 [dependency-groups]
 # Exact, so that a tool's release breaks no build: a change moves a pin.
