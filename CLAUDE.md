@@ -86,9 +86,10 @@ script has run.
 ## Shipping a change
 
 Every change reaches `main` through a pull request, prose included, and nothing is committed to
-`main` directly. `main` is protected: it takes only a pull request whose checks `Python 3.11` and
-`Python 3.15` passed, the CI job by the names its matrix gives it, and the checks required move
-when the matrix does. A commit to a branch waits for nothing.
+`main` directly. `main` is protected: the protection requires a pull request, and the checks
+`Python 3.11` and `Python 3.15` passed on it, the CI job by the names its matrix gives it; it
+refuses a force push and the branch's deletion. The checks required move when the matrix does. A
+commit to a branch waits for nothing.
 
 1. The change serves an issue at the hub, which says what is wanted. It is made on a branch from an
    up-to-date `main`.
@@ -98,7 +99,7 @@ when the matrix does. A commit to a branch waits for nothing.
    the conformance suite fetched (`scripts/fetch-suite.sh`): the tests answer from each Python's own
    Unicode data. `scripts/smoke.sh` takes the one wheel in `dist/`, so `dist/` holds only what the
    build just left there.
-4. `README.md` and the invariants above are true of the branch: an edit deletes what it makes
+4. `README.md` and the Invariants below are true of the branch: an edit deletes what it makes
    untrue, and a new invariant names the test that holds it.
 5. The hub's open issues (`gh issue list -R ltr8-io/ltr8-iregex`) are swept for any the branch
    settles, and the pull request names those too.
@@ -110,8 +111,12 @@ when the matrix does. A commit to a branch waits for nothing.
 8. A pull request of code is assessed by an agent that did not write it, given the project and the
    pull request and nothing else. A pull request of documentation alone needs no assessment. A
    finding goes back to the writer, and the pull request is assessed again.
-9. The manager merges it, once its assessment is clean and its checks passed, with a merge commit:
-   `gh pr merge <n> --merge`.
+9. The manager merges it with a merge commit, `gh pr merge <n> --merge`: a pull request of code
+   once its assessment is clean and its checks passed, and one of documentation alone once its
+   checks passed.
+10. The manager then deletes the merged branch, in the local clone (`git branch -d <branch>`, which
+    refuses a branch not merged) and on GitHub (`git push origin --delete <branch>`). A branch not
+    merged is never deleted this way.
 
 Only a release waits for the owner's word: its tag, and its publishing, which is the owner's own
 act (Releasing).
