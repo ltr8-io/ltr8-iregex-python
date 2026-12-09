@@ -1,8 +1,8 @@
 """
 What Python asks of a value beyond the I-Regexp contract: an `IRegex` is equal to another parsed
-from the same text and judged by the same source, and hashes alike; its `repr` is the call that
-makes it, safe to log; it refuses an argument of the wrong type rather than misreading it; and it
-and its refusal survive `pickle` and `copy`.
+from the same text and judged by the same source, and hashes alike; its `repr` is `parse_iregex`
+called with the pattern alone, safe to log; it refuses an argument of the wrong type rather than
+misreading it; and it and its refusal survive `pickle` and `copy`.
 """
 
 import copy

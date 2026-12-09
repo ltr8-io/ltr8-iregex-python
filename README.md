@@ -76,7 +76,8 @@ What Python asks of a value besides:
 - `IRegexSyntaxError` is a `ValueError`.
 - An `IRegex` is immutable and hashable, and is equal to another parsed from the same pattern with
   the same source of categories (for a function, the same function), so a parsed pattern serves as
-  a dictionary key. Its `repr` is the call that makes it, `parse_iregex('[a-z]+')`.
+  a dictionary key. Its `repr` is `parse_iregex` called with the pattern alone,
+  `parse_iregex('[a-z]+')`, whatever source of categories it was parsed with.
 - An `IRegex` pickles, and is parsed again from its pattern and source when unpickled, so its
   source must pickle too, as `unicodedata.category` does; `copy.copy` and `copy.deepcopy` return
   the object itself. It may be shared between threads.

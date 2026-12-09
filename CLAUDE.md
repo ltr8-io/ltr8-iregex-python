@@ -262,8 +262,9 @@ list at the hub, `docs/differences.md`, which says of each whether it changes an
   `TypeError` for an answer that is no `str`, Python's line between a wrong value and a wrong type.
 - `IRegexSyntaxError` is a `ValueError`: a pattern is a `str` the function refuses.
 - An `IRegex` is equal to another, and hashes alike, when both were parsed from the same pattern
-  with the same source, as `__eq__` and `__hash__`. Its `__repr__` is the call that makes it,
-  `parse_iregex('[a-z]+')`. It pickles, and is parsed again from its pattern when unpickled.
+  with the same source, as `__eq__` and `__hash__`. Its `__repr__` is `parse_iregex` called with
+  the pattern alone, `parse_iregex('[a-z]+')`, whatever source it was parsed with. It pickles, and
+  is parsed again from its pattern and source when unpickled.
 - The small-stack tests lower the recursion limit, which is exact: a recursive walk fails at a depth
   known in advance, the same on every run (`helpers.on_a_small_stack`).
 - No test holds that a match allocates nothing: an `int` above 256 is a new object, so the bit-set
