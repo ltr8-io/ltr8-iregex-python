@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     name: Python ${{ matrix.python }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       # Each Python answers `\p{..}` from its own Unicode data, so one failing says nothing of the
       # other.

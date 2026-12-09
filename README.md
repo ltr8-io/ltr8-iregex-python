@@ -15,11 +15,11 @@ It is not Python's `re`, and does not wrap it. `re` accepts much that I-Regexp r
 and `$` are anchors) and backtracks; this library refuses everything outside the RFC's grammar. It
 does not search within a string, capture groups or replace text.
 
-It is the Python counterpart of the Java library
+It is the Python port of the ltr8-iregex project, whose hub is
+[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
+alike, by RFC 9485 and the project's conformance suite. The other ports are the Java library
 [ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
-[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript), and refuses and matches as they
-do. All three are ports of the ltr8-iregex project, whose hub is
-[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex).
+[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript).
 
 ## Requirements
 
@@ -76,7 +76,8 @@ What Python asks of a value besides:
 - `IRegexSyntaxError` is a `ValueError`.
 - An `IRegex` is immutable and hashable, and is equal to another parsed from the same pattern with
   the same source of categories (for a function, the same function), so a parsed pattern serves as
-  a dictionary key. Its `repr` is the call that makes it, `parse_iregex('[a-z]+')`.
+  a dictionary key. Its `repr` is `parse_iregex` called with the pattern alone,
+  `parse_iregex('[a-z]+')`, whatever source of categories it was parsed with.
 - An `IRegex` pickles, and is parsed again from its pattern and source when unpickled, so its
   source must pickle too, as `unicodedata.category` does; `copy.copy` and `copy.deepcopy` return
   the object itself. It may be shared between threads.
@@ -354,10 +355,8 @@ policy in full.
 ## Origin
 
 `ltr8-iregex` was written for [TSON](https://tson.io) (Typed Schema Object Notation), whose schemas
-constrain text with I-Regexp patterns. It is a port of the Java library
-[ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java) and its TypeScript counterpart
-[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript), and like them it knows nothing
-of TSON and is useful without it.
+constrain text with I-Regexp patterns. Like every port of the project, it knows nothing of TSON and
+is useful without it.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 """
-The test helpers themselves: the random source draws the sequence its siblings draw, so the random
-patterns are theirs, and the small stack is small enough to fail a recursive walk.
+The test helpers themselves: the random source draws mulberry32's sequence, and the small stack is
+small enough to fail a recursive walk.
 """
 
 import sys

@@ -120,9 +120,12 @@ def test_compiles_a_repeat_of_zero_to_nothing_however_large_its_atom() -> None:
     assert regex.matches("xa") is False
 
 
-# An atom that compiles to nothing is repeated at no cost however large its quantity, and an atom
-# holding many that compile to nothing costs its instructions per copy, not its length. Neither
-# pattern finishes where the builder walks the atom once per copy.
+# An atom that compiles to nothing, repeated an exact number of times, costs nothing however large
+# the number: the first three patterns size to at most one instruction, where a builder that walked
+# the atom once per copy would walk at least 2,147,483,647 copies. An atom holding only atoms that
+# compile to nothing costs its own instructions per copy: `(()|)` is two, so `(()|){99999}` is
+# 199,998, within the limit. An optional copy costs its SPLIT whatever its atom, so
+# `(){0,2147483647}` is refused as any atom's would be.
 @pytest.mark.parametrize(
     "pattern",
     ["(){2147483647}", "((){2147483647}){2147483647}", "x(a{0}){2147483647}", "(()|){99999}"],

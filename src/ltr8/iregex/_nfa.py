@@ -433,7 +433,9 @@ class _Builder:
         """
         start = step.start
         end = step.end
-        # An atom that compiles to nothing has nothing to copy, however large the quantity.
+        # An unguarded copy of an atom that compiles to nothing adds nothing, however many there
+        # are. A guarded copy still adds its SPLIT, and the SPLIT before an unguarded optional copy
+        # is the caller's.
         if count <= 0 or (end == start and not guarded):
             return
         base = len(self.op)

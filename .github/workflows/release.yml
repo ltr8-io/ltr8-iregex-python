@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -80,7 +80,7 @@ jobs:
   # but the upload: no tool the build installs runs where the token could be taken.
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # The job waits here until the owner approves the deployment. Approval is the one permanent
     # step, and no workflow can take it. PyPI's trusted publisher names this environment, so no job
     # outside it can upload.
