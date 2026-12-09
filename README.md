@@ -18,7 +18,8 @@ does not search within a string, capture groups or replace text.
 It is the Python counterpart of the Java library
 [ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
 [@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript), and refuses and matches as they
-do.
+do. All three are ports of the ltr8-iregex project, whose hub is
+[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex).
 
 ## Requirements
 
@@ -329,6 +330,19 @@ scripts/smoke.sh                     # installs the wheel into a fresh environme
 The tests run against `src/` on whichever Python runs `pytest`, with that Python's Unicode data.
 To test on another, run them with it. `scripts/smoke.sh` makes its environment with the
 interpreter `PYTHON` names, `python3` when it names none.
+
+## Issues and contributions
+
+This library is the Python port of the ltr8-iregex project, whose hub is
+[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
+alike, and the same version number means the same behaviour in each.
+
+A problem with this library is reported at the hub's
+[issues](https://github.com/ltr8-io/ltr8-iregex/issues). Pull requests are not accepted here: the
+ports must stay in conformance, so a change is made by the project across every port at once, from
+an issue at the hub, which a pull request to one port cannot do. The hub's
+[CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-iregex/blob/main/CONTRIBUTING.md) gives the
+policy in full.
 
 ## Origin
 

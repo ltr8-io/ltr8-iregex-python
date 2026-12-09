@@ -7,6 +7,14 @@ laxer superset of I-Regexp and not ReDoS-safe.
 
 `README.md` is the account a consumer reads.
 
+This repository is a port of the ltr8-iregex project, managed from its hub, `../ltr8-iregex`
+(`ltr8-io/ltr8-iregex`), whose `CLAUDE.md` describes the flow across repositories. A change starts
+from an issue at the hub, which commits and pull requests reference as `ltr8-io/ltr8-iregex#N` and
+never close: the hub closes it once every port it names has released the fix. Issues are off in
+this repository, and third parties cannot open pull requests here. The version is the project's, in
+lockstep: the same number means the same behaviour in every port, and a release here is part of a
+release of every port, on the owner's word.
+
 This is the Python counterpart of the Java library
 [ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java), written against it at
 `v1.0.0-4-ga773d6a` and against its TypeScript counterpart
@@ -43,8 +51,10 @@ makes its environment with the interpreter `PYTHON` names (`python3` by default)
 A release goes to PyPI, and once published a version is permanent: PyPI never takes a file name
 twice, not even after the file or the project is deleted, and the sdist's and the wheel's names are
 the version's, so a version published cannot be published anew. No step here is taken without the
-owner's word for that version. No PyPI token is stored anywhere: `.github/workflows/release.yml`
-is the project's trusted publisher on PyPI, through the `pypi` environment.
+owner's word for that version. The version released is the project's, set at the hub, and every
+port releases it together (the hub's `CLAUDE.md`); a prerelease is this port's own. No PyPI token
+is stored anywhere: `.github/workflows/release.yml` is the project's trusted publisher on PyPI,
+through the `pypi` environment.
 
 1. A change sets `version` in `pyproject.toml` to the release, in PEP 440's normal spelling (a
    release candidate is `1.0.0rc1`), and its commit on `main` is tagged `v<version>`.
