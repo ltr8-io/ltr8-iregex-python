@@ -5,21 +5,43 @@ A Python library, `ltr8.iregex`: `src/ltr8/iregex/_parse.py` reads a pattern int
 backtracking. It depends on nothing. Never delegate to `re`, not even for a helper scan: it is a
 laxer superset of I-Regexp and not ReDoS-safe.
 
-`README.md` is the account a consumer reads.
+`README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
+repository keeps no list of its own.
 
-This repository is a port of the ltr8-iregex project, managed from its hub, `../ltr8-iregex`
-(`ltr8-io/ltr8-iregex`), whose `CLAUDE.md` describes the flow across repositories. A change starts
-from an issue at the hub, which commits and pull requests reference as `ltr8-io/ltr8-iregex#N` and
-never close: the hub closes it once every port it names has released the fix. Issues are off in
-this repository, and third parties cannot open pull requests here. The version is the project's, in
-lockstep: the same number means the same behaviour in every port, and a release here is part of a
-release of every port, on the owner's word.
+This repository is the Python port of the ltr8-iregex project, one library in several languages,
+managed from its hub, `../ltr8-iregex`
+([ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex)), whose `CLAUDE.md` describes the
+flow across repositories. The Java library
+[ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
+[ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) are the other ports,
+and every port refuses and matches alike. The hub holds what every port shares:
 
-This is the Python counterpart of the Java library
-[ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java), written against it at
-`v1.0.0-4-ga773d6a` and against its TypeScript counterpart
-[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript) at `v1.0.1-rc.0-2-g2fb6944`: it
-refuses what they refuse, where they refuse it, and its tests are their tests.
+- the issues, for every port: this repository takes none;
+- `conformance/` — the project's conformance suite, `conformance/cases/`, which the tests here read
+  at the hub commit `SUITE_PIN` names, and the differential harness that compares two ports'
+  answers, `conformance/differential/`;
+- `docs/differences.md` — the differences between ports that are deliberate, in one list;
+- `docs/surface.md` — each public name in each language;
+- `docs/adding-a-port.md` — how a port joins the project;
+- `docs/releasing.md` — the rules every release keeps.
+
+Three rules are the project's:
+
+- **No port is the reference; RFC 9485 is.** Two ports that differ are settled by reading the RFC,
+  and never by what another port answers. The conformance suite finds a disagreement; it does not
+  say which port is wrong.
+- **A change starts from an issue at the hub**, which a commit and a pull request name as
+  `Refs ltr8-io/ltr8-iregex#N` and never close: an issue that names ports is closed at the hub,
+  when its fix is released in every port it names. Issues are off in this repository, and third
+  parties cannot open pull requests here (`CONTRIBUTING.md`): a change is made in every port at
+  once.
+- **The version is the project's.** The same number means the same behaviour in every port, and a
+  release here is part of a release of every port, cut together on the owner's word. A prerelease
+  is this port's own, and claims no alignment.
+
+The library was first written beside the Java library, at its `v1.0.0-4-ga773d6a`, and the
+TypeScript library, at its `v1.0.1-rc.0-2-g2fb6944`, and its tests were first drawn from theirs.
+That is its history; what it answers is held to RFC 9485 and the conformance suite.
 
 ## Build
 
@@ -61,18 +83,52 @@ a case, a `str` holding a lone surrogate. It adds about 7 seconds to the tests o
 sdist ships the tests with `SUITE_PIN` and the script, not the suite, so its tests pass once the
 script has run.
 
+## Shipping a change
+
+Every change reaches `main` through a pull request, prose included, and nothing is committed to
+`main` directly. `main` is protected: it takes only a pull request whose checks `Python 3.11` and
+`Python 3.15` passed, the CI job by the names its matrix gives it, and the checks required move
+when the matrix does. A commit to a branch waits for nothing.
+
+1. The change serves an issue at the hub, which says what is wanted. It is made on a branch from an
+   up-to-date `main`.
+2. A fix starts from its test, run before the fix and seen to fail for the reason the issue gives.
+3. Before the pull request is opened, the whole of Build, in order, passes on Python 3.11 and on the
+   newest line CI runs, 3.15, each in an environment of its own with the `dev` group installed and
+   the conformance suite fetched (`scripts/fetch-suite.sh`): the tests answer from each Python's own
+   Unicode data. `scripts/smoke.sh` takes the one wheel in `dist/`, so `dist/` holds only what the
+   build just left there.
+4. `README.md` and the invariants above are true of the branch: an edit deletes what it makes
+   untrue, and a new invariant names the test that holds it.
+5. The hub's open issues (`gh issue list -R ltr8-io/ltr8-iregex`) are swept for any the branch
+   settles, and the pull request names those too.
+6. Each commit and the pull request name each issue as `Refs ltr8-io/ltr8-iregex#N`, never with a
+   closing keyword (`Closes`, `Fixes`), which would close it at the merge.
+7. A CI result is believed only once its run is matched to the pull request's head commit: the
+   run's SHA is the one `git rev-parse HEAD` gives for the branch pushed (`gh pr checks <n>`,
+   `gh run list --commit <sha>`).
+8. A pull request of code is assessed by an agent that did not write it, given the project and the
+   pull request and nothing else. A pull request of documentation alone needs no assessment. A
+   finding goes back to the writer, and the pull request is assessed again.
+9. The manager merges it, once its assessment is clean and its checks passed, with a merge commit:
+   `gh pr merge <n> --merge`.
+
+Only a release waits for the owner's word: its tag, and its publishing, which is the owner's own
+act (Releasing).
+
 ## Releasing
 
 A release goes to PyPI, and once published a version is permanent: PyPI never takes a file name
 twice, not even after the file or the project is deleted, and the sdist's and the wheel's names are
-the version's, so a version published cannot be published anew. No step here is taken without the
-owner's word for that version. The version released is the project's, set at the hub, and every
-port releases it together (the hub's `CLAUDE.md`); a prerelease is this port's own. No PyPI token
-is stored anywhere: `.github/workflows/release.yml` is the project's trusted publisher on PyPI,
-through the `pypi` environment.
+the version's, so a version published cannot be published anew. The tag waits for the owner's word
+for that version, and the publishing is the owner's own act. The version released is the
+project's, set at the hub, and every port releases it together (the hub's `docs/releasing.md`); a
+prerelease is this port's own. No PyPI token is stored anywhere: `.github/workflows/release.yml` is
+the project's trusted publisher on PyPI, through the `pypi` environment.
 
-1. A change sets `version` in `pyproject.toml` to the release, in PEP 440's normal spelling (a
-   release candidate is `1.0.0rc1`), and its commit on `main` is tagged `v<version>`.
+1. A pull request (Shipping a change) sets `version` in `pyproject.toml` to the release, in PEP
+   440's normal spelling (a release candidate is `1.0.0rc1`). On the owner's word, its commit on
+   `main` is tagged `v<version>`.
 2. Pushing the tag runs the release workflow. It refuses a tag that is not `v` and the version
    `pyproject.toml` states, or whose commit is not on `main`, runs the steps of the CI job on
    Python 3.11, keeps the sdist and the wheel as the run's `dist` artifact, and then waits at the
@@ -85,8 +141,8 @@ through the `pypi` environment.
    fault in the repository is fixed by a change on `main`, and the tag is moved to that commit and
    pushed with `--force`, which runs the workflow afresh. A fault outside the repository, in the
    publisher or the environment, is mended there and the run re-run from its page.
-4. A change sets `version` to the next development version: after `1.0.0rc1`, `1.0.0rc2.dev0`, not
-   `1.0.0.dev0`, which PEP 440 sorts before every release candidate of 1.0.0.
+4. A pull request sets `version` to the next development version: after `1.0.0rc1`,
+   `1.0.0rc2.dev0`, not `1.0.0.dev0`, which PEP 440 sorts before every release candidate of 1.0.0.
 
 The trusted publisher is in the project's Publishing settings on PyPI: GitHub, owner `ltr8-io`,
 repository `ltr8-iregex-python`, workflow `release.yml`, environment `pypi`. It is made again there
@@ -185,29 +241,29 @@ Each is easy to break silently; the test that holds it is named.
 - `matches` keeps nothing between calls: a category source may match from within a match, and a
   source that raised leaves the next match answering correctly (`test_reentrant_match.py`).
 
-## Where this differs from the Java and the TypeScript
+## Its design in Python
+
+These are this port's own choices, in Python's idiom. Where one makes the ports differ, the
+difference is the project's to record: the differences between ports, deliberate ones, are one
+list at the hub, `docs/differences.md`, which says of each whether it changes an answer.
 
 - A category source takes a character, a one-character `str`, and answers the two-letter alias:
-  `unicodedata.category`'s own signature. The Java's takes a code point and answers a
-  `Character.getType` constant; the TypeScript's takes a code point and answers the alias.
-- There is no layer of host categories: no counterpart of the TypeScript's `hostCategories.ts`,
-  nothing probed and nothing remembered.
-- One bit-set path, on an arbitrary-precision `int`, where the Java has a path of 64-bit words and
-  the TypeScript one of 32-bit words, each with another past one word. The thresholds (256
-  stopping instructions, 1,024 in all) are theirs.
+  `unicodedata.category`'s own signature, so that function is the default and
+  `unicodedata.ucd_3_2_0.category` or `unicodedata2.category` serves as it is.
+- There is no layer of host categories: `unicodedata.category`, or the caller's source, answers
+  each question, nothing probed and nothing remembered.
+- One bit-set path, on an arbitrary-precision `int`, which has no word to split a set at: a program
+  of at most 256 stopping instructions and 1,024 in all is one `int` of live threads, and a larger
+  one is matched by thread lists. The thresholds are the same in every port.
 - A source's bad answer is a `ValueError` for a `str` that is no two-letter category and a
-  `TypeError` for an answer that is no `str`, where the Java has `IllegalArgumentException` and the
-  TypeScript `RangeError` for both.
-- `IRegexSyntaxError` is a `ValueError`, where the Java's is a `RuntimeException` and the
-  TypeScript's an `Error`.
-- An `IRegex` has the Java's equality and hash contract, as `__eq__` and `__hash__`, and its text
-  as `__repr__`, which is the call that makes it where the Java's `toString` is the pattern alone.
-  It adds pickling, which parses the pattern again.
-- The small-stack tests lower the recursion limit, which is exact, where the Java's start a thread
-  with a stack of a chosen size and the TypeScript's use up the stack, leaving a share that varies
-  by run.
-- The Java's allocation test has no counterpart: an `int` above 256 is a new object, so the bit-set
-  path allocates as it goes for all but the smallest programs, and there is no match that allocates
-  nothing to hold.
-- The suite's random generator is the TypeScript's mulberry32, bit for bit, so the random patterns
-  are the same ones (`test_helpers.py`).
+  `TypeError` for an answer that is no `str`, Python's line between a wrong value and a wrong type.
+- `IRegexSyntaxError` is a `ValueError`: a pattern is a `str` the function refuses.
+- An `IRegex` is equal to another, and hashes alike, when both were parsed from the same pattern
+  with the same source, as `__eq__` and `__hash__`. Its `__repr__` is the call that makes it,
+  `parse_iregex('[a-z]+')`. It pickles, and is parsed again from its pattern when unpickled.
+- The small-stack tests lower the recursion limit, which is exact: a recursive walk fails at a depth
+  known in advance, the same on every run (`helpers.on_a_small_stack`).
+- No test holds that a match allocates nothing: an `int` above 256 is a new object, so the bit-set
+  path allocates as it goes for all but the smallest programs, and there is no such match to hold.
+- The tests' random generator is mulberry32, bit for bit, the generator of the TypeScript port's
+  tests, so a seed draws the same random patterns in both (`test_helpers.py`).
