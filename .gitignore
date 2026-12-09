@@ -14,3 +14,6 @@ venv/
 .coverage
 coverage.xml
 htmlcov/
+# The conformance suite, fetched by scripts/fetch-suite.sh, and its staging directory.
+/.suite/
+/.suite.*/

@@ -31,6 +31,7 @@ python -m pip install --group dev
 ruff check
 ruff format --check
 mypy                                 # --strict, over src and tests
+scripts/fetch-suite.sh               # the conformance suite, into .suite/, at SUITE_PIN
 pytest
 python -m build
 twine check --strict dist/*
@@ -45,6 +46,20 @@ The tests run against `src/` without installing anything: `pyproject.toml`'s pyt
 particular Python with pytest installed, tests on that Python and its Unicode data.
 `scripts/smoke.sh` builds nothing: it needs the one wheel `python -m build` left in `dist/`, and
 makes its environment with the interpreter `PYTHON` names (`python3` by default).
+
+The tests hold the port to the project's conformance suite, the hub's `conformance/cases/` at the
+commit `SUITE_PIN` names. `tests/suite_reader.py`, written to that directory's `README.md`, reads
+and judges every case, and `tests/test_conformance_suite.py` runs it as a test a file of the suite,
+each failing with every case of its file that failed, and a test of the suite as a whole, its
+directory and its ids across files; the run ends with the suite's counts. `scripts/fetch-suite.sh`,
+from any directory, copies the suite into `.suite/`, which git ignores and nothing built carries:
+from the sibling checkout `../ltr8-iregex` when it holds the commit, read from the commit and not
+the working tree, and otherwise from GitHub, with no token. It does nothing when `.suite/` is at
+the pin, replaces any other whole, and leaves `.suite/` as it was when it cannot fetch. Without
+`.suite/` at the pin the reader fails, saying to run the script, and never skips; nor does it skip
+a case, a `str` holding a lone surrogate. It adds about 7 seconds to the tests on Python 3.13. The
+sdist ships the tests with `SUITE_PIN` and the script, not the suite, so its tests pass once the
+script has run.
 
 ## Releasing
 
@@ -106,6 +121,12 @@ at the upload: PyPI refuses to exchange the job's token, answering `invalid-publ
 ## Invariants
 
 Each is easy to break silently; the test that holds it is named.
+
+- The port passes the project's conformance suite at the hub commit `SUITE_PIN` names, every case
+  run and none skipped (`test_conformance_suite.py`). A case that fails is a defect of the port or
+  of the case, and either is an issue at the hub: a case is never changed to fit the port, nor the
+  reader to pass a case. Moving the pin to another hub commit is a change like any other, from an
+  issue at the hub.
 
 - `\p{..}` is answered by `unicodedata.category` unless the caller passes a source of categories,
   a function from a one-character `str` to the two-letter alias. The default is

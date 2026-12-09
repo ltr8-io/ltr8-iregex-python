@@ -321,6 +321,7 @@ python -m pip install --group dev    # pip 25.1 or later
 ruff check
 ruff format --check
 mypy
+scripts/fetch-suite.sh               # fetches the project's conformance suite into .suite/
 pytest
 python -m build
 twine check --strict dist/*
@@ -331,12 +332,17 @@ The tests run against `src/` on whichever Python runs `pytest`, with that Python
 To test on another, run them with it. `scripts/smoke.sh` makes its environment with the
 interpreter `PYTHON` names, `python3` when it names none.
 
+The tests include the project's conformance suite, which `scripts/fetch-suite.sh` fetches from the
+hub into `.suite/`, at the hub commit the file `SUITE_PIN` names; without it they fail, saying to
+run the script. The sdist carries the tests, `SUITE_PIN` and the script, and not the suite.
+
 ## Issues and contributions
 
 This library is the Python port of the ltr8-iregex project, whose hub is
 [ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
-alike, and the same version number means the same behaviour in each. The project's documentation
-is published at https://ltr8.io.
+alike, and the same version number means the same behaviour in each. Alike is defined by the
+project's conformance suite, kept at the hub: this library passes every case of it, at the hub
+commit its file `SUITE_PIN` names. The project's documentation is published at https://ltr8.io.
 
 A problem with this library is reported at the hub's
 [issues](https://github.com/ltr8-io/ltr8-iregex/issues). Pull requests are not accepted here: the

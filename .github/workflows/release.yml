@@ -52,6 +52,10 @@ jobs:
       - name: Typecheck
         run: mypy
 
+      # The suite is read by the tests and goes into nothing built: the sdist names what it ships.
+      - name: Fetch the conformance suite
+        run: scripts/fetch-suite.sh
+
       - name: Test
         run: pytest
 

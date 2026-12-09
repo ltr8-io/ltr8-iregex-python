@@ -43,10 +43,13 @@ dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1", "build==1.6.1", "twine==7
 packages = ["src/ltr8"]
 
 [tool.hatch.build.targets.sdist]
+# The tests ship, and with them the pin and scripts/fetch-suite.sh, which fetch the conformance
+# suite they read; the suite itself, .suite/, does not.
 include = [
   "/src",
   "/tests",
   "/scripts",
+  "/SUITE_PIN",
   "/LICENSE",
   "/NOTICE",
   "/README.md",
