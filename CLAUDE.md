@@ -25,16 +25,18 @@ and every port refuses and matches alike. The hub holds what every port shares:
 - `docs/adding-a-port.md` — how a port joins the project;
 - `docs/releasing.md` — the rules every release keeps.
 
-Three rules are the project's:
+Of the project's rules, three bear on every change here:
 
 - **No port is the reference; RFC 9485 is.** Two ports that differ are settled by reading the RFC,
   and never by what another port answers. The conformance suite finds a disagreement; it does not
   say which port is wrong.
 - **A change starts from an issue at the hub**, which a commit and a pull request name as
   `Refs ltr8-io/ltr8-iregex#N` and never close: an issue that names ports is closed at the hub,
-  when its fix is released in every port it names. Issues are off in this repository, and third
-  parties cannot open pull requests here (`CONTRIBUTING.md`): a change is made in every port at
-  once.
+  when its fix is released in every port it names. A change of prose alone, the README,
+  `CLAUDE.md` or a comment, needs no issue and does not move the project version; it goes through a
+  pull request like any other, and what a registry shows of it changes with the next release.
+  Issues are off in this repository, and third parties cannot open pull requests here
+  (`CONTRIBUTING.md`): a change is made in every port at once.
 - **The version is the project's.** The same number means the same behaviour in every port, and a
   release here is part of a release of every port, cut together on the owner's word. A prerelease
   is this port's own, and claims no alignment.
@@ -91,7 +93,8 @@ Every change reaches `main` through a pull request, prose included, and nothing 
 refuses a force push and the branch's deletion. The checks required move when the matrix does. A
 commit to a branch waits for nothing.
 
-1. The change serves an issue at the hub, which says what is wanted. It is made on a branch from an
+1. The change serves an issue at the hub, which says what is wanted, unless it is of prose alone
+   (the README, `CLAUDE.md` or a comment), which needs none. It is made on a branch from an
    up-to-date `main`.
 2. A fix starts from its test, run before the fix and seen to fail for the reason the issue gives.
 3. Before the pull request is opened, the whole of Build, in order, passes on Python 3.11 and on the
@@ -114,12 +117,29 @@ commit to a branch waits for nothing.
 9. The manager merges it with a merge commit, `gh pr merge <n> --merge`: a pull request of code
    once its assessment is clean and its checks passed, and one of documentation alone once its
    checks passed.
-10. The manager then deletes the merged branch, in the local clone (`git branch -d <branch>`, which
-    refuses a branch not merged) and on GitHub (`git push origin --delete <branch>`). A branch not
-    merged is never deleted this way.
+10. The manager then deletes the merged branch, on GitHub and in the local clone, and only a branch
+    that `origin/main` holds. Neither command alone guards that: `git push origin --delete` deletes
+    any branch, and `git branch -d` deletes, with a warning, an unmerged branch whose own pushed
+    branch it is level with. So each deletion follows the list that names the branch merged,
+    `branch` holding its name:
 
-Only a release waits for the owner's word: its tag, and its publishing, which is the owner's own
-act (Releasing).
+    ```bash
+    git switch main && git pull --ff-only && git fetch --prune origin
+    if [ -n "$(git branch -r --merged origin/main --list "origin/$branch")" ]; then
+      git push origin --delete "$branch"
+    fi
+    if [ -n "$(git branch --merged origin/main --list "$branch")" ]; then
+      git branch -d "$branch"
+    fi
+    ```
+
+    A branch the lists do not name is left, on GitHub and here. `main` is pulled first: once the
+    branch on GitHub is gone, `git branch -d` judges by the current branch, and refuses one that a
+    `main` behind `origin/main` does not hold.
+
+A release waits for the owner's word: its tag, and its publishing, which is the owner's own act
+(Releasing). So does a change of this repository's settings, the checks `main` requires among
+them. Nothing else waits, and the word for one of these is not the word for the next.
 
 ## Releasing
 
@@ -132,8 +152,8 @@ prerelease is this port's own. No PyPI token is stored anywhere: `.github/workfl
 the project's trusted publisher on PyPI, through the `pypi` environment.
 
 1. A pull request (Shipping a change) sets `version` in `pyproject.toml` to the release, in PEP
-   440's normal spelling (a release candidate is `1.0.0rc1`). On the owner's word, its commit on
-   `main` is tagged `v<version>`.
+   440's normal spelling (a release candidate is `1.0.0rc1`). On the owner's word, the pull
+   request's merge commit on `main` is tagged `v<version>`.
 2. Pushing the tag runs the release workflow. It refuses a tag that is not `v` and the version
    `pyproject.toml` states, or whose commit is not on `main`, runs the steps of the CI job on
    Python 3.11, keeps the sdist and the wheel as the run's `dist` artifact, and then waits at the
