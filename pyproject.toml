@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ltr8-iregex"
-version = "1.0.0.dev0"
+version = "1.0.0rc1"
 description = "I-Regexp (RFC 9485): parses a pattern against the RFC's grammar and tests whether a whole string matches it, in linear time. Zero dependencies."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -36,7 +36,8 @@ Repository = "https://github.com/ltr8-io/ltr8-iregex-python"
 Issues = "https://github.com/ltr8-io/ltr8-iregex-python/issues"
 
 [dependency-groups]
-dev = ["pytest", "ruff", "mypy", "build", "twine"]
+# Exact, so that a tool's release breaks no build: a change moves a pin.
+dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1", "build==1.6.1", "twine==7.0.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ltr8"]
