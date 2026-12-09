@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ltr8-iregex"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "I-Regexp (RFC 9485): parses a pattern against the RFC's grammar and tests whether a whole string matches it, in linear time. Zero dependencies."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,7 +13,7 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "David Ryan", email = "oobles@users.noreply.github.com" }]
 keywords = ["i-regexp", "iregexp", "rfc9485", "regex", "regexp", "redos", "linear-time"]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
