@@ -433,8 +433,9 @@ class _Builder:
         """
         start = step.start
         end = step.end
-        # A required copy of an atom that compiles to nothing adds nothing, however many there are;
-        # an optional copy still adds its SPLIT.
+        # An unguarded copy of an atom that compiles to nothing adds nothing, however many there
+        # are. A guarded copy still adds its SPLIT, and the SPLIT before an unguarded optional copy
+        # is the caller's.
         if count <= 0 or (end == start and not guarded):
             return
         base = len(self.op)

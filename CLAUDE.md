@@ -203,11 +203,14 @@ Each is easy to break silently; the test that holds it is named.
   `IRegexSyntaxError`. `size_of` and the builder count alike, which `compile_nfa` checks on every
   pattern (`test_expansion_limit.py`).
 - The builder walks each node once and makes a later copy of an atom by moving the first copy's
-  instructions (a slice extended with the distance added), never by walking it again, and skips the
-  required copies of an atom that emits nothing: compiling costs the tree and the instructions,
-  never a quantity (`test_expansion_limit.py`). Each optional copy is an instruction, its SPLIT,
-  whatever its atom, so `(){0,2147483647}` is refused as any atom's range would be, while
-  `(){2147483647}` costs nothing and `(){0,}` its loop's two instructions.
+  instructions (a slice extended with the distance added), never by walking it again. A copy of an
+  atom that emits nothing adds nothing but the SPLIT before an optional copy: compiling costs the
+  tree and the instructions, never a quantity (`test_expansion_limit.py`, which accepts
+  `(){2147483647}`). Each optional copy is an instruction, its SPLIT, whatever its atom: `(()?){k}`
+  is sized `k` instructions (`test_closure_stack.py`), and `(){0,199999}` and `(){7,199999}` are
+  accepted while `(){0,200000}`, `(){1,200001}` and `(){0,2147483647}` are refused, as any atom's
+  range would be (the suite's `quantifiers.ceiling.15` to `19`, through
+  `test_conformance_suite.py`).
 - Nothing recurses over the pattern or the tree: the parser keeps its open groups on a list, and
   `size_of`, `_crossing` and the builder iterate. No code in `src/` calls `==`, `hash` or `repr` on
   a tree node, the methods `dataclass` generates for one recursing into its children; where a node
