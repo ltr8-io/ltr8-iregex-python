@@ -221,9 +221,9 @@ Each is easy to break silently; the test that holds it is named.
 - The syntax tree and the category vocabulary are not published: `__all__` is exactly
   `GeneralCategorySource`, `IRegex`, `IRegexSyntaxError` and `parse_iregex`; an `IRegex` has
   exactly the public members `pattern` and `matches`, no `__dict__`, cannot be constructed but by
-  `parse_iregex`, and cannot be subclassed (`test_surface.py`). Its equality, hash, `repr`,
-  pickling and copying, and the `TypeError` for an argument of the wrong type, are held by
-  `test_python_contract.py`.
+  `parse_iregex`, and cannot be subclassed (`test_surface.py`). Its equality and hash, its `repr`
+  when no source is passed, its pickling and copying, and the `TypeError` for an argument of the
+  wrong type, are held by `test_python_contract.py`.
 - `parse_iregex` judges the expansion limit and compiles; `matches` never raises
   `IRegexSyntaxError`. `size_of` and the builder count alike, which `compile_nfa` checks on every
   pattern (`test_expansion_limit.py`).
