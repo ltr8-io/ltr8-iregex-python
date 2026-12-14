@@ -117,6 +117,9 @@ class Acceptance:
     rejects: tuple[str, ...]
 
 
+Outcome = Refusal | Declined | NoParser | Acceptance
+
+
 @dataclass(frozen=True)
 class Case:
     id: str
@@ -124,7 +127,7 @@ class Case:
     shared: bool
     # The lengths the case states, by the name of their parameter; none where it states none.
     options: dict[str, Any]
-    outcome: Refusal | Declined | NoParser | Acceptance
+    outcome: Outcome
     # Whether the pattern or an input is written as an array, holding a lone surrogate: a case a
     # port whose strings cannot hold one skips. A Python `str` holds one, so this port skips none.
     holds_array: bool
@@ -350,7 +353,7 @@ def _case(value: object, family: str, index: int, faults: list[str]) -> Case | N
 
     options = _options(value["options"], f"{where}.options", faults) if "options" in value else {}
 
-    outcome: Refusal | Declined | NoParser | Acceptance | None = None
+    outcome: Outcome | None = None
     holds_array = pattern is not None and pattern[1]
     if ("refused" in value) == ("accepted" in value):
         faults.append(f"{where}: holds both or neither of refused and accepted")
@@ -476,8 +479,14 @@ def judge(case: Case) -> list[str]:
 
 
 def run_family(file: str) -> tuple[Tally, list[str]]:
-    """Judges every case of a file: the tally, and a line for each fault and each failure."""
-    family = read_family(file)
+    """Judges every case of a file, for the summary too."""
+    tally, lines = judge_family(read_family(file))
+    REPORT[file] = tally
+    return tally, lines
+
+
+def judge_family(family: Family) -> tuple[Tally, list[str]]:
+    """The tally of a file's cases, and a line for each fault and each failure."""
     tally = Tally(faults=len(family.faults))
     lines = [f"fault: {fault}" for fault in family.faults]
     for case in family.cases:
@@ -489,7 +498,6 @@ def run_family(file: str) -> tuple[Tally, list[str]]:
             lines.extend(f"    {difference}" for difference in differences)
         else:
             tally.passed += 1
-    REPORT[file] = tally
     return tally, lines
 
 

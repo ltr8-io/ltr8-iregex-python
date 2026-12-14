@@ -10,10 +10,12 @@ suite as a whole holds what no one file can: the directory and the ids across fi
 """
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
 from tests import suite_reader
+from tests.suite_reader import Acceptance, Declined, NoParser, Refusal
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -46,4 +48,63 @@ def test_family(file: str | None) -> None:
             f" {tally.faults} faults\n" + "\n".join(lines),
             pytrace=False,
         )
-    assert tally.run == suite_reader.EXPECTED.get(file)
+    assert tally.passed == tally.run == suite_reader.EXPECTED.get(file)
+
+
+def _first(outcome: type[suite_reader.Outcome]) -> suite_reader.Case:
+    """The suite's first case of an outcome, and of an acceptance one with a match and a reject."""
+    for file in suite_reader.family_files():
+        for case in suite_reader.read_family(file).cases:
+            if not isinstance(case.outcome, outcome):
+                continue
+            if isinstance(case.outcome, Acceptance) and not (
+                case.outcome.matches and case.outcome.rejects
+            ):
+                continue
+            return case
+    pytest.fail(f"the suite has no case of {outcome.__name__}", pytrace=False)
+
+
+def _passes(case: suite_reader.Case) -> bool:
+    tally, lines = suite_reader.judge_family(suite_reader.Family("planted", [case]))
+    assert tally.run == 1
+    assert (tally.passed == 1) is (not lines)
+    return tally.passed == 1
+
+
+def test_a_planted_wrong_answer_fails() -> None:
+    # A reader that finds no difference passes every case, and no count of them shows it.
+    suite_reader.require_suite()
+    accepted, refused, declined, no_parser = map(_first, (Acceptance, Refusal, Declined, NoParser))
+    for case in (accepted, refused, declined, no_parser):
+        assert _passes(case), f"{case.id} is not answered as stated"
+
+    right, syntax, length = accepted.outcome, refused.outcome, declined.outcome
+    assert isinstance(right, Acceptance)
+    assert isinstance(syntax, Refusal)
+    assert isinstance(length, Declined)
+    other = "MIN_LENGTH" if length.constraint == "MAX_LENGTH" else "MAX_LENGTH"
+    planted: list[tuple[str, suite_reader.Case, suite_reader.Outcome]] = [
+        ("a match said to be a reject", accepted, Acceptance((), right.matches)),
+        ("a reject said to be a match", accepted, Acceptance(right.rejects, ())),
+        ("an accepted pattern said to be refused", accepted, syntax),
+        ("an accepted pattern said to be refused for its length", accepted, length),
+        ("a refusal said to be accepted", refused, right),
+        ("a description one off", refused, replace(syntax, description=syntax.description + ".")),
+        ("a position one off", refused, replace(syntax, position=syntax.position + 1)),
+        ("a message one off", refused, replace(syntax, message=syntax.message + ".")),
+        ("a refusal said to be for its length", refused, length),
+        ("a refusal for its length said to be accepted", declined, right),
+        ("a constraint of the other option", declined, replace(length, constraint=other)),
+        (
+            "a length's description one off",
+            declined,
+            replace(length, description=length.description + "."),
+        ),
+        ("a length's message one off", declined, replace(length, message=length.message + ".")),
+        ("a refusal for its length said to be of the syntax", declined, syntax),
+        ("options that make a parser, said to make none", declined, NoParser()),
+        ("options that make no parser, said to make one", no_parser, right),
+    ]
+    passed = [what for what, case, outcome in planted if _passes(replace(case, outcome=outcome))]
+    assert passed == []
