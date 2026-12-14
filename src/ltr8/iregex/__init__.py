@@ -169,6 +169,9 @@ def parse_iregex(
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be str, not {type(pattern).__name__}")
+    # The ``str`` it is, by ``str``'s own method: a subclass's ``__getitem__``, ``translate`` and
+    # ``__repr__`` are its own, and neither the parse, a message nor the pattern held may take them.
+    pattern = str.__getitem__(pattern, slice(None))
     if not callable(general_category):
         raise TypeError(f"general_category must be callable, not {type(general_category).__name__}")
     for option, length in (("min_length", min_length), ("max_length", max_length)):
