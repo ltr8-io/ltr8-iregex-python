@@ -22,6 +22,10 @@ What else changes:
   1.0.0 ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
 - Fixed: a refusal that is pickled or copied keeps what a caller added to it, its notes and its
   attributes ([#24](https://github.com/ltr8-io/ltr8-iregex/issues/24)).
+- Fixed: a pattern that is an instance of a subclass of `str` is read as the `str` it is. Its own
+  `__getitem__`, `__repr__` and `translate` were run, so that a refusal's message and the `repr`
+  of the pattern showed what the subclass says, and `markupsafe.Markup` gave its own. `pattern`
+  of an `IRegex` and of a refusal is now a plain `str`.
 
 ## 1.0.0 - 2026-12-09
 
