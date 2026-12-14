@@ -48,6 +48,23 @@ CATS29 = (
 )  # fmt: skip
 
 
+# The cases of each family, as they are at the commit `SUITE_PIN` names and no other, so that a case
+# the suite or this reader loses fails a test. They move with the pin.
+EXPECTED = {
+    "categories-default.json": 176,
+    "categories-shared.json": 363,
+    "classes.json": 94,
+    "code-points.json": 48,
+    "corpus.json": 13_524,
+    "grammar.json": 154,
+    "lengths.json": 204,
+    "limits.json": 465,
+    "quamina.json": 997,
+    "quantifiers.json": 92,
+    "refusals.json": 398,
+}
+
+
 class SharedSource:
     """
     The suite's shared source of categories, in this port's terms: a one-character `str` to its
@@ -100,6 +117,9 @@ class Acceptance:
     rejects: tuple[str, ...]
 
 
+Outcome = Refusal | Declined | NoParser | Acceptance
+
+
 @dataclass(frozen=True)
 class Case:
     id: str
@@ -107,7 +127,7 @@ class Case:
     shared: bool
     # The lengths the case states, by the name of their parameter; none where it states none.
     options: dict[str, Any]
-    outcome: Refusal | Declined | NoParser | Acceptance
+    outcome: Outcome
     # Whether the pattern or an input is written as an array, holding a lone surrogate: a case a
     # port whose strings cannot hold one skips. A Python `str` holds one, so this port skips none.
     holds_array: bool
@@ -333,7 +353,7 @@ def _case(value: object, family: str, index: int, faults: list[str]) -> Case | N
 
     options = _options(value["options"], f"{where}.options", faults) if "options" in value else {}
 
-    outcome: Refusal | Declined | NoParser | Acceptance | None = None
+    outcome: Outcome | None = None
     holds_array = pattern is not None and pattern[1]
     if ("refused" in value) == ("accepted" in value):
         faults.append(f"{where}: holds both or neither of refused and accepted")
@@ -459,20 +479,25 @@ def judge(case: Case) -> list[str]:
 
 
 def run_family(file: str) -> tuple[Tally, list[str]]:
-    """Judges every case of a file: the tally, and a line for each fault and each failure."""
-    family = read_family(file)
+    """Judges every case of a file, for the summary too."""
+    tally, lines = judge_family(read_family(file))
+    REPORT[file] = tally
+    return tally, lines
+
+
+def judge_family(family: Family) -> tuple[Tally, list[str]]:
+    """The tally of a file's cases, and a line for each fault and each failure."""
     tally = Tally(faults=len(family.faults))
     lines = [f"fault: {fault}" for fault in family.faults]
     for case in family.cases:
+        differences = judge(case)
         tally.run += 1
         tally.holding_arrays += case.holds_array
-        differences = judge(case)
         if differences:
             lines.append(f"{case.id}: pattern {_shown(case.pattern)}")
             lines.extend(f"    {difference}" for difference in differences)
         else:
             tally.passed += 1
-    REPORT[file] = tally
     return tally, lines
 
 

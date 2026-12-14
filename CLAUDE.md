@@ -208,7 +208,8 @@ Each is easy to break silently; the test that holds it is named.
   run and none skipped (`test_conformance_suite.py`). A case that fails is a defect of the port or
   of the case, and either is an issue at the hub: a case is never changed to fit the port, nor the
   reader to pass a case. Moving the pin to another hub commit is a change like any other, from an
-  issue at the hub.
+  issue at the hub, and moves the number of cases of each file, which `EXPECTED` in
+  `suite_reader.py` states.
 
 - `\p{..}` is answered by `unicodedata.category` unless the caller passes a source of categories,
   a function from a one-character `str` to the two-letter alias. The default is
