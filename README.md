@@ -313,7 +313,8 @@ An exception the function raises propagates from `matches` unchanged.
   control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a lone surrogate as
   `\uXXXX`, in the pattern and in the description alike, so a pattern cannot break, forge or
   reorder a line of a log. A pattern refused for its length is shown the same way, from its start.
-  `pattern` is the pattern exactly as passed:
+  `pattern` is the pattern whole, as a plain `str`: an instance of a subclass of `str` is held as
+  the `str` it is:
 
   ```python
   try:

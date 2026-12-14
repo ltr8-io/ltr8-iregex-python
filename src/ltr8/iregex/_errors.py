@@ -76,13 +76,14 @@ class IRegexSyntaxError(ValueError):
     the pattern: a pattern longer than 64 code points is shown as the 64 around the position
     refused, each end cut off marked ``...``, and a code point that could break, forge or reorder a
     line of a log is shown as ``\\uXXXX``. The message is for reading; ``pattern`` is the pattern
-    exactly as passed.
+    whole, and a plain ``str``: an instance of a subclass of ``str`` is held as the ``str`` it is.
 
     Attributes:
         description: Why the pattern was refused, without its position or the pattern, for a
             caller that words its own message. A fragment of the pattern it quotes is shown as the
             message shows the pattern.
-        pattern: The pattern refused, exactly as passed.
+        pattern: The pattern refused, whole, as a plain ``str``: an instance of a subclass of
+            ``str`` is held as the ``str`` it is.
         position: The index, counted in code points from 0 (the ``str`` index), of the first code
             point of the construct refused: the ``\\`` of an escape, the ``[`` of a class, the
             ``(`` of a group, the first character of a class range, the quantifier of a piece, or
@@ -121,14 +122,15 @@ class IRegexConstraintError(ValueError):
     length of 3 in UTF-8 bytes (in "ab")``. It can be logged whatever the pattern: the pattern is
     shown as an ``IRegexSyntaxError`` shows one, but from its start, so that one longer than 64 code
     points is its first 64 and ``...``. The message is for reading; ``pattern`` is the pattern
-    exactly as passed.
+    whole, and a plain ``str``: an instance of a subclass of ``str`` is held as the ``str`` it is.
 
     Attributes:
         constraint: The option that refused the pattern: ``'MIN_LENGTH'``, or ``'MAX_LENGTH'``, set
             or by default.
         description: Why the pattern was refused, without the pattern, for a caller that words its
             own message.
-        pattern: The pattern refused, exactly as passed.
+        pattern: The pattern refused, whole, as a plain ``str``: an instance of a subclass of
+            ``str`` is held as the ``str`` it is.
     """
 
     constraint: Literal["MIN_LENGTH", "MAX_LENGTH"]
