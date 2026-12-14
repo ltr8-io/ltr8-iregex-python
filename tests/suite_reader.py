@@ -48,6 +48,23 @@ CATS29 = (
 )  # fmt: skip
 
 
+# The cases of each family, as they are at the commit `SUITE_PIN` names and no other, so that a case
+# the suite or this reader loses fails a test. They move with the pin.
+EXPECTED = {
+    "categories-default.json": 176,
+    "categories-shared.json": 363,
+    "classes.json": 94,
+    "code-points.json": 48,
+    "corpus.json": 13_524,
+    "grammar.json": 154,
+    "lengths.json": 204,
+    "limits.json": 465,
+    "quamina.json": 997,
+    "quantifiers.json": 92,
+    "refusals.json": 398,
+}
+
+
 class SharedSource:
     """
     The suite's shared source of categories, in this port's terms: a one-character `str` to its
@@ -464,9 +481,9 @@ def run_family(file: str) -> tuple[Tally, list[str]]:
     tally = Tally(faults=len(family.faults))
     lines = [f"fault: {fault}" for fault in family.faults]
     for case in family.cases:
+        differences = judge(case)
         tally.run += 1
         tally.holding_arrays += case.holds_array
-        differences = judge(case)
         if differences:
             lines.append(f"{case.id}: pattern {_shown(case.pattern)}")
             lines.extend(f"    {difference}" for difference in differences)

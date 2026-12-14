@@ -32,6 +32,7 @@ def test_suite() -> None:
     suite_reader.SUITE_FAULTS[:] = faults
     if faults:
         pytest.fail("\n".join(f"fault: {fault}" for fault in faults), pytrace=False)
+    assert files == list(suite_reader.EXPECTED)
 
 
 def test_family(file: str | None) -> None:
@@ -45,3 +46,4 @@ def test_family(file: str | None) -> None:
             f" {tally.faults} faults\n" + "\n".join(lines),
             pytrace=False,
         )
+    assert tally.run == suite_reader.EXPECTED.get(file)
