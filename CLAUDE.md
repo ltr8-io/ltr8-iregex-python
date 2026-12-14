@@ -62,8 +62,10 @@ twine check --strict dist/*
 scripts/smoke.sh                     # installs the wheel into a fresh environment, imports it
 ```
 
-CI runs the job on Python 3.11, the oldest `pyproject.toml` admits, and on the newest released
-line, each with its own Unicode data.
+CI runs the job on Python 3.11.0, the oldest `pyproject.toml` admits, on `ubuntu-24.04`, since
+`actions/setup-python` has no 3.11 before 3.11.15 for `ubuntu-26.04`, and on the newest released
+line, 3.15, on `ubuntu-26.04`. The job is named `Python 3.11`, as `main`'s protection asks. CPython
+3.11.0 to 3.11.4 has a fault in `re` that a pattern may meet. Each Python has its own Unicode data.
 
 The tests run against `src/` without installing anything: `pyproject.toml`'s pytest settings put
 `src` on the path, so `pytest` from the root of the checkout, or `<python> -m pytest` for a
