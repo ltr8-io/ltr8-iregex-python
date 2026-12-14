@@ -87,7 +87,10 @@ class IRegex:
 
     @property
     def pattern(self) -> str:
-        """The pattern text this was parsed from, exactly as passed."""
+        """
+        The pattern text this was parsed from, as a plain ``str``: an instance of a subclass of
+        ``str`` is held as the ``str`` it is.
+        """
         return self._pattern
 
     def matches(self, text: str, /) -> bool:

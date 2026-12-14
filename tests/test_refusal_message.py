@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from ltr8.iregex import parse_iregex
+from ltr8.iregex import IRegexConstraintError, IRegexSyntaxError, parse_iregex
 from tests.helpers import matcher_of_any, refusal
 
 
@@ -190,3 +190,36 @@ def test_a_pattern_that_is_a_str_subclass_is_held_as_a_str() -> None:
     assert regex.matches("ab")
     assert not regex.matches("ad")
     assert regex == parse_iregex("a(b|c)")
+
+
+def _overridden() -> type[str]:
+    """A ``str`` subclass that overrides every method of ``str`` that it can: each raises."""
+
+    def raises(name: str) -> Any:
+        def method(self: str, *given: Any, **keywords: Any) -> Any:
+            raise AssertionError(f"the subclass's {name} was run")
+
+        return method
+
+    kept = {
+        "__new__", "__init__", "__class__", "__getattribute__", "__init_subclass__",
+        "__subclasshook__", "__dir__", "__sizeof__", "__reduce__", "__reduce_ex__",
+        "__getnewargs__", "__setattr__", "__delattr__", "__doc__", "__format__",
+    }  # fmt: skip
+    members = {
+        name: raises(name) for name in dir(str) if name not in kept and callable(getattr(str, name))
+    }
+    members["__format__"] = lambda self, spec: "<Odd>"
+    return type("Overriding", (str,), members)
+
+
+def test_the_pattern_that_is_held_is_whole_and_a_plain_str_as_the_docs_say() -> None:
+    overriding = _overridden()
+    assert type(parse_iregex(overriding("a(b|c)")).pattern) is str
+    with pytest.raises(IRegexSyntaxError) as syntax:
+        parse_iregex(overriding("a(b"))
+    with pytest.raises(IRegexConstraintError) as constraint:
+        parse_iregex(overriding("a" * 2_000))
+    for held, pattern in ((syntax.value.pattern, "a(b"), (constraint.value.pattern, "a" * 2_000)):
+        assert type(held) is str
+        assert held == pattern
