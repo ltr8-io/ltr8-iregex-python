@@ -2,7 +2,7 @@
 
 What each version of `ltr8-iregex` changed. The versions are the project's, the same in every port.
 
-## 1.1.0 - not released
+## Unreleased
 
 Nothing in the library changes.
 
