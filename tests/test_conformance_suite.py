@@ -85,8 +85,8 @@ def test_a_planted_wrong_answer_fails() -> None:
     assert isinstance(length, Declined)
     other = "MIN_LENGTH" if length.constraint == "MAX_LENGTH" else "MAX_LENGTH"
     planted: list[tuple[str, suite_reader.Case, suite_reader.Outcome]] = [
-        ("a match said to be a reject", accepted, Acceptance((), right.matches)),
-        ("a reject said to be a match", accepted, Acceptance(right.rejects, ())),
+        ("a match said to be a reject", accepted, replace(right, rejects=right.rejects + right.matches)),
+        ("a reject said to be a match", accepted, replace(right, matches=right.matches + right.rejects)),
         ("an accepted pattern said to be refused", accepted, syntax),
         ("an accepted pattern said to be refused for its length", accepted, length),
         ("a refusal said to be accepted", refused, right),
@@ -103,7 +103,7 @@ def test_a_planted_wrong_answer_fails() -> None:
         ),
         ("a length's message one off", declined, replace(length, message=length.message + ".")),
         ("a refusal for its length said to be of the syntax", declined, syntax),
-        ("options that make a parser, said to make none", declined, NoParser()),
+        ("options that make a parser, said to make none", accepted, NoParser()),
         ("options that make no parser, said to make one", no_parser, right),
     ]
     passed = [what for what, case, outcome in planted if _passes(replace(case, outcome=outcome))]
