@@ -4,7 +4,22 @@ What each version of `ltr8-iregex` changed. The versions are the project's, the 
 
 ## Unreleased
 
-Nothing in the library changes.
+What breaks:
+
+- **A pattern longer than 1,024 bytes of UTF-8 is refused**, and 1.0.0 reads it. A higher limit
+  reads it, up to 8,192: `parse_iregex(pattern, max_length=8_192)`. The refusal is the new
+  `IRegexConstraintError`, a `ValueError` that is no `IRegexSyntaxError`. A pattern longer than
+  8,192 is not read ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+- **A pickle that 1.0.0 made of a pattern longer than 1,024 does not load**, for the same reason: it
+  calls `parse_iregex` with no limit stated. Unpickling raises `IRegexConstraintError`, whose
+  `pattern` may be parsed again with a higher limit. Every other pickle of 1.0.0 loads
+  ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+
+What else changes:
+
+- Added: `parse_iregex` takes the least and the greatest length of a pattern, `min_length` and
+  `max_length`, by keyword. A pickle of a pattern longer than 1,024 loads in this version and not in
+  1.0.0 ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
 
 ## 1.0.0 - 2026-12-09
 

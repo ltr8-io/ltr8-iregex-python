@@ -60,7 +60,13 @@ except IRegexSyntaxError as error:
 else:
     sys.exit("\\d{4} was not refused")
 
-expected = ["GeneralCategorySource", "IRegex", "IRegexSyntaxError", "parse_iregex"]
+expected = [
+    "GeneralCategorySource",
+    "IRegex",
+    "IRegexConstraintError",
+    "IRegexSyntaxError",
+    "parse_iregex",
+]
 if ltr8.iregex.__all__ != expected:
     sys.exit(f"__all__ is {ltr8.iregex.__all__}")
 PY

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 _EXCERPT = 64
 """The code points of the pattern a message shows at most."""
 
@@ -66,7 +68,8 @@ class IRegexSyntaxError(ValueError):
     """
     Raised by ``parse_iregex`` when a pattern is not an I-Regexp: outside the grammar RFC 9485
     defines, or within it and compiling to more than the expansion limit allows or nesting groups
-    deeper than the nesting limit. ``IRegex.matches`` never raises it.
+    deeper than the nesting limit. ``IRegex.matches`` never raises it, and a pattern refused for
+    its length is an ``IRegexConstraintError``.
 
     ``str(error)`` is ``description``, then the position and the pattern, as in
     ``'\\d' is not a valid I-Regexp escape (at position 0 in "\\d{4}")``. It can be logged whatever
@@ -102,3 +105,43 @@ class IRegexSyntaxError(ValueError):
     def __reduce__(self) -> tuple[type[IRegexSyntaxError], tuple[str, str, int]]:
         # The message is built from the three; unpickling passes them to the constructor again.
         return type(self), (self.description, self.pattern, self.position)
+
+
+class IRegexConstraintError(ValueError):
+    """
+    Raised by ``parse_iregex`` when a pattern is shorter than ``min_length`` or longer than
+    ``max_length``. Such a pattern is not malformed, and may be an I-Regexp: the library declines
+    it before its grammar is judged, so this is no ``IRegexSyntaxError`` and has no position.
+    ``IRegex.matches`` never raises it.
+
+    ``str(error)`` is ``description``, then the pattern, as in ``pattern is shorter than the minimum
+    length of 3 in UTF-8 bytes (in "ab")``. It can be logged whatever the pattern: the pattern is
+    shown as an ``IRegexSyntaxError`` shows one, but from its start, so that one longer than 64 code
+    points is its first 64 and ``...``. The message is for reading; ``pattern`` is the pattern
+    exactly as passed.
+
+    Attributes:
+        constraint: The option that refused the pattern: ``'MIN_LENGTH'``, or ``'MAX_LENGTH'``, set
+            or by default.
+        description: Why the pattern was refused, without the pattern, for a caller that words its
+            own message.
+        pattern: The pattern refused, exactly as passed.
+    """
+
+    constraint: Literal["MIN_LENGTH", "MAX_LENGTH"]
+    description: str
+    pattern: str
+
+    def __init__(
+        self, constraint: Literal["MIN_LENGTH", "MAX_LENGTH"], description: str, pattern: str
+    ) -> None:
+        super().__init__(f'{description} (in "{_excerpt(pattern, 0)}")')
+        self.constraint = constraint
+        self.description = description
+        self.pattern = pattern
+
+    def __reduce__(
+        self,
+    ) -> tuple[type[IRegexConstraintError], tuple[Literal["MIN_LENGTH", "MAX_LENGTH"], str, str]]:
+        # As IRegexSyntaxError's: the message is built from the three again.
+        return type(self), (self.constraint, self.description, self.pattern)

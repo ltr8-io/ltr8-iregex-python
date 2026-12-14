@@ -6,7 +6,7 @@ pattern whole.
 
 import pytest
 
-from tests.helpers import refusal
+from tests.helpers import matcher_of_any, refusal
 
 
 def escape_of(code_point: int) -> str:
@@ -132,18 +132,19 @@ LONG_PATTERNS = [
 ]
 
 
-# A pattern longer than 64 code points is shown as 64 about the position, a cut end marked.
+# A pattern longer than 64 code points is shown as 64 about the position, a cut end marked; the last
+# is longer than any max_length admits.
 @pytest.mark.parametrize(
     ("pattern", "position", "shown"), LONG_PATTERNS, ids=range(len(LONG_PATTERNS))
 )
 def test_shows_a_long_pattern_about_the_position(pattern: str, position: int, shown: str) -> None:
-    e = refusal(pattern)
+    e = refusal(pattern, matcher_of_any)
     assert e.position == position
     assert str(e) == f"'\\d' is not a valid I-Regexp escape (at position {position} in \"{shown}\")"
     assert e.pattern == pattern
 
 
-def test_shows_the_end_of_a_long_pattern_refused_for_its_length() -> None:
+def test_shows_the_end_of_a_long_pattern_refused_for_its_expansion() -> None:
     e = refusal("x" * 70 + "a{200000}")
     assert str(e) == (
         "pattern expands to too many states to compile (at position 71 in"

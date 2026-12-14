@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
 from tests.helpers import refusal
 
 
@@ -91,6 +91,38 @@ def test_pickles_by_its_pattern_and_source(protocol: int) -> None:
         assert restored.matches(text) is regex.matches(text), text
 
 
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@pytest.mark.parametrize(
+    "pattern", ["a" * 1_024, "a" * 1_025, "\u00e9" * 513, "a" * 8_192], ids=range(4)
+)
+def test_pickles_whatever_lengths_it_was_parsed_under(pattern: str, protocol: int) -> None:
+    regex = parse_iregex(pattern, _category, min_length=2, max_length=8_192)
+    restored = pickle.loads(pickle.dumps(regex, protocol))
+    assert isinstance(restored, IRegex)
+    assert restored == regex
+    assert restored.matches(pattern) is True
+    assert restored.matches("a") is False
+
+
+# As 1.0.0 pickled `parse_iregex("[a-z]+(\\p{Nd})?")`, by protocol 2 and by protocol 5.
+PICKLED = [
+    b"\x80\x02cltr8.iregex\nparse_iregex\nq\x00X\x0f\x00\x00\x00[a-z]+(\\p{Nd})?q\x01"
+    b"cunicodedata\ncategory\nq\x02\x86q\x03Rq\x04.",
+    b"\x80\x05\x95Q\x00\x00\x00\x00\x00\x00\x00\x8c\x0bltr8.iregex\x94\x8c\x0cparse_iregex"
+    b"\x94\x93\x94\x8c\x0f[a-z]+(\\p{Nd})?\x94\x8c\x0bunicodedata\x94\x8c\x08category\x94\x93"
+    b"\x94\x86\x94R\x94.",
+]
+
+
+@pytest.mark.parametrize(("protocol", "pickled"), [(2, PICKLED[0]), (5, PICKLED[1])])
+def test_shares_the_pickle_of_1_0_0_within_the_default_length(
+    protocol: int, pickled: bytes
+) -> None:
+    regex = parse_iregex("[a-z]+(\\p{Nd})?")
+    assert pickle.loads(pickled) == regex
+    assert pickle.dumps(regex, protocol) == pickled
+
+
 def test_is_its_own_copy() -> None:
     regex = parse_iregex("[a-z]+")
     assert copy.copy(regex) is regex
@@ -108,6 +140,18 @@ def test_pickles_a_refusal_whole(protocol: int) -> None:
     assert restored.position == 2
     assert str(restored) == str(error)
     assert str(restored) == "'\\d' is not a valid I-Regexp escape (at position 2 in \"ab\\d\")"
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_pickles_a_refusal_of_a_length_whole(protocol: int) -> None:
+    with pytest.raises(IRegexConstraintError) as caught:
+        parse_iregex("a\nb", max_length=2)
+    restored = pickle.loads(pickle.dumps(caught.value, protocol))
+    assert type(restored) is IRegexConstraintError
+    assert restored.constraint == "MAX_LENGTH"
+    assert restored.description == "pattern is longer than the maximum length of 2 in UTF-8 bytes"
+    assert restored.pattern == "a\nb"
+    assert str(restored) == f'{restored.description} (in "a\\u000Ab")'
 
 
 def test_unpickles_a_refusal_by_constructing_it() -> None:

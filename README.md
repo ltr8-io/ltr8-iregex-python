@@ -57,34 +57,73 @@ except IRegexSyntaxError as error:
 
 ## The public surface
 
-| Task                                 | Name and member                                           |
-| ------------------------------------ | --------------------------------------------------------- |
-| Parse a pattern                      | `parse_iregex(pattern)`, raising `IRegexSyntaxError`      |
-| Parse, judging `\p{..}` by your data | `parse_iregex(pattern, general_category)`                 |
-| Test a whole string                  | `IRegex.matches(text)`                                    |
-| Get the source back                  | `IRegex.pattern`                                          |
-| Where and why a pattern was refused  | `IRegexSyntaxError.position`, `description`, `str(error)` |
-| The pattern refused, whole           | `IRegexSyntaxError.pattern`                               |
-| The type of a source of categories   | `GeneralCategorySource`, `Callable[[str], str]`           |
+| Task                                    | Name and member                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| Parse a pattern                         | `parse_iregex(pattern)`, raising `IRegexSyntaxError`                       |
+| Parse, judging `\p{..}` by your data    | `parse_iregex(pattern, general_category)`                                  |
+| Parse with a least or a greatest length | `parse_iregex(pattern, min_length=…, max_length=…)`                        |
+| Test a whole string                     | `IRegex.matches(text)`                                                     |
+| Get the source back                     | `IRegex.pattern`                                                           |
+| Where and why a pattern was refused     | `IRegexSyntaxError.position`, `description`, `str(error)`                  |
+| The pattern refused, whole              | `IRegexSyntaxError.pattern`                                                |
+| Why a pattern's length was refused      | `IRegexConstraintError.constraint`, `description`, `str(error)`, `pattern` |
+| The type of a source of categories      | `GeneralCategorySource`, `Callable[[str], str]`                            |
 
-That is the whole of it, and of `__all__`: one function, the class it returns, one error class and
+That is the whole of it, and of `__all__`: one function, the class it returns, two error classes and
 one type. The syntax tree and the compiled automaton are not published; a module whose name begins
 with `_` is the library's own.
 
 What Python asks of a value besides:
 
-- `IRegexSyntaxError` is a `ValueError`.
+- `IRegexSyntaxError` and `IRegexConstraintError` are each a `ValueError`.
 - An `IRegex` is immutable and hashable, and is equal to another parsed from the same pattern with
   the same source of categories (for a function, the same function), so a parsed pattern serves as
   a dictionary key. Its `repr` is `parse_iregex` called with the pattern alone,
-  `parse_iregex('[a-z]+')`, whatever source of categories it was parsed with.
-- An `IRegex` pickles, and is parsed again from its pattern and source when unpickled, so its
-  source must pickle too, as `unicodedata.category` does; `copy.copy` and `copy.deepcopy` return
-  the object itself. It may be shared between threads.
+  `parse_iregex('[a-z]+')`, whatever source of categories or lengths it was parsed with.
+- An `IRegex` pickles, whatever lengths it was parsed under, and is parsed again from its pattern
+  and source when unpickled, so its source must pickle too, as `unicodedata.category` does;
+  `copy.copy` and `copy.deepcopy` return the object itself. It may be shared between threads.
 - Only `parse_iregex` makes an `IRegex`: calling `IRegex(...)` raises `TypeError`, and the class
   cannot be subclassed.
 - A pattern or an input that is not a `str` is a `TypeError`, never converted, and so is a source
-  of categories that cannot be called.
+  of categories that cannot be called, and a length that is not an `int`.
+
+## The length of a pattern
+
+| What is parsed | Greatest length by default | Upper bound |
+| -------------- | -------------------------: | ----------: |
+| A pattern      |                      1,024 |       8,192 |
+
+The limit is this library's, and not RFC 9485's, which gives a pattern no greatest length. It
+protects a program that takes patterns from elsewhere and sets no limit of its own. A length is the
+pattern's in UTF-8, in bytes, whatever the language of the port, so that every port refuses the same
+patterns: a character of ASCII is one, any other two to four, and a lone surrogate counts as three.
+A caller who needs longer patterns says so where one is parsed:
+
+```python
+skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 bytes of UTF-8
+```
+
+- `max_length` is from 1 to 8,192, and `min_length`, 0 by default, from 0 to the `max_length`. Any
+  other raises a plain `ValueError`. Both are passed by keyword.
+- **A pattern of a refused length is not malformed**, so its refusal is another error.
+  `IRegexConstraintError` names the option that refused it, `'MIN_LENGTH'` or `'MAX_LENGTH'`, and
+  has no position. Neither it nor `IRegexSyntaxError` is a subclass of the other:
+
+  ```python
+  try:
+      parse_iregex("a" * 1_025)
+  except IRegexConstraintError as error:
+      error.constraint  # 'MAX_LENGTH'
+      error.description  # 'pattern is longer than the maximum length of 1024 in UTF-8 bytes'
+  ```
+
+- **The length is judged first**, and then the grammar and the two fixed limits: on
+  [how far a pattern expands and how deeply it nests](#rules-a-newcomer-meets). No option raises
+  those.
+- **A pattern past 8,192 is not read by this library**, and no value lifts the limit. It takes a
+  parser of one's own.
+- An input to `matches` has no limit.
 
 ## Conformance to RFC 9485
 
@@ -250,11 +289,12 @@ An exception the function raises propagates from `matches` unchanged.
 - **Parse once, match many.** `parse_iregex` validates the pattern and compiles it to an automaton
   that every `matches` reuses. An `IRegex` holds nothing a match changes, so it may be shared
   between threads, and a source of categories may itself match.
-- **Errors come only from `parse_iregex`.** `matches` never raises `IRegexSyntaxError`. `position`
-  is the index, counted in code points from 0, of the first code point of the construct refused:
-  the `\` of an escape, the `[` of a class, the `(` of a group, the first character of a class
-  range, the quantifier of a piece. A construct cut short by the end of the pattern is reported at
-  its start. `description` is the reason alone; `str(error)` adds the position and the pattern.
+- **Errors come only from `parse_iregex`.** `matches` raises neither `IRegexSyntaxError` nor
+  `IRegexConstraintError`. `position` is the index, counted in code points from 0, of the first
+  code point of the construct refused: the `\` of an escape, the `[` of a class, the `(` of a
+  group, the first character of a class range, the quantifier of a piece. A construct cut short by
+  the end of the pattern is reported at its start. `description` is the reason alone; `str(error)`
+  adds the position and the pattern.
 - **`position` is an index into the pattern.** A `str` is a sequence of code points, so
   `error.pattern[error.position]` is the first character of the construct refused, a supplementary
   character before it counting as one:
@@ -271,8 +311,9 @@ An exception the function raises propagates from `matches` unchanged.
   than 64 code points as the 64 around the position refused, each end cut off marked `...`, and
   shows a control character (U+0000 to U+001F, U+007F to U+009F), U+2028, U+2029, a bidirectional
   control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a lone surrogate as
-  `\uXXXX`, in the pattern and in the description alike, so a pattern cannot break, forge or reorder
-  a line of a log. `pattern` is the pattern exactly as passed:
+  `\uXXXX`, in the pattern and in the description alike, so a pattern cannot break, forge or
+  reorder a line of a log. A pattern refused for its length is shown the same way, from its start.
+  `pattern` is the pattern exactly as passed:
 
   ```python
   try:

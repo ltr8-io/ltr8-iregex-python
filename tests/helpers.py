@@ -5,17 +5,31 @@ from types import FrameType
 
 import pytest
 
-from ltr8.iregex import GeneralCategorySource, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from ltr8.iregex._nfa import compile_nfa
+from ltr8.iregex._parse import parse_tree
+from ltr8.iregex._pike import matcher_of
 
 _MASK = 0xFFFFFFFF
 
 
-def refusal(
-    pattern: str, general_category: GeneralCategorySource = unicodedata.category
-) -> IRegexSyntaxError:
-    """The refusal `parse_iregex` makes of `pattern`; fails where it makes none."""
+def longest(pattern: str) -> IRegex:
+    """`pattern` parsed under the greatest `max_length` there is."""
+    return parse_iregex(pattern, max_length=8_192)
+
+
+def matcher_of_any(pattern: str) -> Callable[[str], bool]:
+    """
+    The match of `pattern` whatever its length, for a test that needs a pattern longer than any
+    `max_length` admits.
+    """
+    return matcher_of(compile_nfa(parse_tree(pattern), pattern, unicodedata.category))
+
+
+def refusal(pattern: str, read: Callable[[str], object] = parse_iregex) -> IRegexSyntaxError:
+    """The syntax error `read` makes of `pattern`; fails where it makes none."""
     try:
-        parse_iregex(pattern, general_category)
+        read(pattern)
     except IRegexSyntaxError as error:
         return error
     pytest.fail(f"expected {pattern[:80]!r} to be refused")

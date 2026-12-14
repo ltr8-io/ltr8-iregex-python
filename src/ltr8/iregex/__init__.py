@@ -10,14 +10,16 @@ no separate rejection pass needed, and compiles it. The resulting ``IRegex`` mat
 linear in the input, with no backtracking, so no ReDoS. What is published is the pattern, the
 match and the refusal: the syntax tree and the automaton are the library's own.
 
-**A pattern is bounded where it is parsed, never where it is matched.** A bounded quantifier
-repeats its atom when compiled, so ``a{0,1000000}`` or the nested ``(a{1000}){1000}`` would compile
-to an enormous automaton; RFC 9485 allows an implementation to limit such quantifiers, and a
-pattern whose automaton would pass 200,000 instructions is refused. So is one whose groups nest
-more than 1,000 deep. Neither parsing nor matching takes more of the call stack for a longer or
-more deeply nested pattern. Matching costs each character of the input at most one step through
-each instruction of the automaton, so a caller that takes both patterns and inputs from untrusted
-sources bounds the length of the input as well.
+**A pattern is bounded where it is parsed, never where it is matched.** It is at most 1,024 bytes
+of UTF-8 long, or up to 8,192 where ``max_length`` says so, and a longer one is refused, as an
+``IRegexConstraintError``, before its grammar is judged. A bounded quantifier repeats its atom when
+compiled, so ``a{0,1000000}`` or the nested ``(a{1000}){1000}`` would compile to an enormous
+automaton; RFC 9485 allows an implementation to limit such quantifiers, and a pattern whose
+automaton would pass 200,000 instructions is refused. So is one whose groups nest more than 1,000
+deep. Neither parsing nor matching takes more of the call stack for a longer or more deeply nested
+pattern. Matching costs each character of the input at most one step through each instruction of
+the automaton, so a caller that takes both patterns and inputs from untrusted sources bounds the
+length of the input as well.
 
 **``\\p{...}`` and ``\\P{...}`` are judged by a source of general categories**, a function from a
 character to its two-letter General_Category. The engine carries no table of its own: where a
@@ -32,18 +34,39 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Callable
+from functools import partial
 from typing import Any, NoReturn, Self, final
 
 from ._category import GeneralCategorySource
-from ._errors import IRegexSyntaxError
+from ._errors import IRegexConstraintError, IRegexSyntaxError
 from ._nfa import compile_nfa
 from ._parse import parse_tree
 from ._pike import matcher_of
 
-__all__ = ["GeneralCategorySource", "IRegex", "IRegexSyntaxError", "parse_iregex"]
+__all__ = [
+    "GeneralCategorySource",
+    "IRegex",
+    "IRegexConstraintError",
+    "IRegexSyntaxError",
+    "parse_iregex",
+]
 
 # Shown, and pickled, by the name a caller imports it by.
 IRegexSyntaxError.__module__ = __name__
+IRegexConstraintError.__module__ = __name__
+
+_DEFAULT_MAX_LENGTH = 1_024
+_GREATEST_MAX_LENGTH = 8_192
+
+
+def _is_longer_than(limit: int, pattern: str) -> bool:
+    """
+    Whether ``pattern`` is more than ``limit`` bytes of UTF-8. A code point is one to four of them,
+    a lone surrogate counted as three, so most patterns are judged by their ``len`` alone.
+    """
+    if len(pattern) > limit or 4 * len(pattern) <= limit:
+        return len(pattern) > limit
+    return len(pattern.encode("utf-8", "surrogatepass")) > limit
 
 
 @final
@@ -55,8 +78,8 @@ class IRegex:
     several threads at once.
 
     Two are equal when their patterns are equal and their category sources are equal (for a
-    function, the same function). A copy is the same object, and a pickle parses the pattern
-    again with the same source, which must itself pickle.
+    function, the same function), whatever lengths each was parsed under. A copy is the same
+    object, and a pickle parses the pattern again with the same source, which must itself pickle.
     """
 
     __slots__ = ("_general_category", "_matcher", "_pattern")
@@ -106,7 +129,12 @@ class IRegex:
         return f"parse_iregex({self._pattern!r})"
 
     def __reduce__(self) -> tuple[Any, ...]:
-        return parse_iregex, (self._pattern, self._general_category)
+        arguments = (self._pattern, self._general_category)
+        # Only a pattern past the default needs the option, and without it 1.0.0, which has no such
+        # option, reads the pickle too.
+        if not _is_longer_than(_DEFAULT_MAX_LENGTH, self._pattern):
+            return parse_iregex, arguments
+        return partial(parse_iregex, max_length=_GREATEST_MAX_LENGTH), arguments
 
     def __copy__(self) -> IRegex:
         return self
@@ -116,7 +144,11 @@ class IRegex:
 
 
 def parse_iregex(
-    pattern: str, general_category: GeneralCategorySource = unicodedata.category
+    pattern: str,
+    general_category: GeneralCategorySource = unicodedata.category,
+    *,
+    min_length: int = 0,
+    max_length: int = _DEFAULT_MAX_LENGTH,
 ) -> IRegex:
     """
     Parses ``pattern`` as I-Regexp (RFC 9485 §3) and compiles it, returning an ``IRegex`` ready
@@ -129,15 +161,40 @@ def parse_iregex(
     called only while matching, only when a category escape is tested against a character of the
     input, and never about a surrogate; an exception it raises propagates from ``matches``.
 
+    ``min_length`` is the least length of a pattern, 0 or more, and ``max_length`` the greatest,
+    1 to 8,192, in bytes of UTF-8, of which a lone surrogate counts as three. They are judged
+    first, before the grammar is. No value lifts the limit.
+
     Raises:
+        IRegexConstraintError: if ``pattern`` is shorter than ``min_length`` or longer than
+            ``max_length``.
         IRegexSyntaxError: if ``pattern`` is not valid I-Regexp, or passes the expansion or the
             nesting limit; ``position`` is a code-point index into ``pattern``.
-        TypeError: if ``pattern`` is not a ``str`` or ``general_category`` is not callable.
+        TypeError: if ``pattern`` is not a ``str``, ``general_category`` is not callable, or
+            ``min_length`` or ``max_length`` is not an ``int``.
+        ValueError: if ``min_length`` is below 0, ``max_length`` is below 1 or above 8,192, or
+            ``min_length`` is above ``max_length``, set or by default. The two errors of a refused
+            pattern are ``ValueError`` too.
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be str, not {type(pattern).__name__}")
     if not callable(general_category):
         raise TypeError(f"general_category must be callable, not {type(general_category).__name__}")
+    for option, length in (("min_length", min_length), ("max_length", max_length)):
+        if not isinstance(length, int):
+            raise TypeError(f"{option} must be int, not {type(length).__name__}")
+    if min_length < 0:
+        raise ValueError(f"min_length is {min_length}, and is 0 or more")
+    if not 1 <= max_length <= _GREATEST_MAX_LENGTH:
+        raise ValueError(f"max_length is {max_length}, and is from 1 to {_GREATEST_MAX_LENGTH}")
+    if min_length > max_length:
+        raise ValueError(f"min_length is {min_length}, above the max_length of {max_length}")
+    if not _is_longer_than(min_length - 1, pattern):
+        description = f"pattern is shorter than the minimum length of {min_length} in UTF-8 bytes"
+        raise IRegexConstraintError("MIN_LENGTH", description, pattern)
+    if _is_longer_than(max_length, pattern):
+        description = f"pattern is longer than the maximum length of {max_length} in UTF-8 bytes"
+        raise IRegexConstraintError("MAX_LENGTH", description, pattern)
     matcher = matcher_of(compile_nfa(parse_tree(pattern), pattern, general_category))
     regex: IRegex = object.__new__(IRegex)
     regex._pattern = pattern
