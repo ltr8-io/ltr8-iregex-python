@@ -227,8 +227,9 @@ Each is easy to break silently; the test that holds it is named.
   copying, and the `TypeError` for an argument of the wrong type, are held by
   `test_python_contract.py`.
 - `parse_iregex` judges the pattern's length first, in bytes of UTF-8: 1,024 by default and 8,192 at
-  most (`test_pattern_length.py`, and the suite's `lengths` family). A test that needs a pattern
-  longer than any `max_length` admits uses `helpers.matcher_of_any`.
+  most (`test_pattern_length.py`, and the suite's `lengths` family). `_utf8_length.py` has the two
+  checks, each a yes or a no (`test_utf8_length.py`). A test that needs a pattern longer than any
+  `max_length` admits uses `helpers.matcher_of_any`.
 - `IRegexConstraintError` has no position (`test_surface.py`), and neither it nor
   `IRegexSyntaxError` is a subclass of the other (`test_pattern_length.py`).
 - A pickle of an `IRegex` is read again whatever lengths it was parsed under. One of at most 1,024
