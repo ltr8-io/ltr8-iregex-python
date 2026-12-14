@@ -6,7 +6,7 @@ shared by every copy a quantifier makes, and agreeing with the class read member
 from ltr8.iregex import parse_iregex
 from ltr8.iregex._category import REGEX_CATEGORIES
 from ltr8.iregex._parse import CategoryEscape, CharClass, ClassRange, Literal, parse_tree
-from tests.helpers import Random, on_a_small_stack
+from tests.helpers import Random, longest, matcher_of_any, on_a_small_stack
 
 LEAVES = [name for name in REGEX_CATEGORIES if len(name) == 2]
 
@@ -77,24 +77,24 @@ def test_is_compiled_once_however_often_a_quantifier_repeats_it() -> None:
     # 1,000 members repeated 99,999 times: one class among the copies, where one each would take
     # gigabytes.
     members = "".join(chr(0x20000 + i) for i in range(1000))
-    regex = parse_iregex(f"([{members}]?){{99999}}")
+    regex = longest(f"([{members}]?){{99999}}")
     assert regex.matches(chr(0x20000) * 3 + chr(0x203E7)) is True
     assert regex.matches(chr(0x203E8)) is False
 
 
 def test_of_a_million_members_matches_on_a_small_stack() -> None:
-    # A million members, half a million ranges after merging.
+    # A million members, more than any max_length admits, half a million ranges after merging.
     body = "".join(chr(0x10000 + 2 * (i % 500_000)) for i in range(1_000_000))
-    members = parse_iregex(f"[{body}]")
-    others = parse_iregex(f"[^{body}]")
+    members = matcher_of_any(f"[{body}]")
+    others = matcher_of_any(f"[^{body}]")
 
     def task() -> None:
         for code_point in [0x10000, 0x10000 + 2 * 250_000, 0x10000 + 2 * 499_999]:
-            assert members.matches(chr(code_point)) is True
-            assert members.matches(chr(code_point + 1)) is False
-            assert others.matches(chr(code_point)) is False
-            assert others.matches(chr(code_point + 1)) is True
-        assert members.matches("a") is False
+            assert members(chr(code_point)) is True
+            assert members(chr(code_point + 1)) is False
+            assert others(chr(code_point)) is False
+            assert others(chr(code_point + 1)) is True
+        assert members("a") is False
 
     on_a_small_stack(task)
 

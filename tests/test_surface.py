@@ -1,7 +1,8 @@
 """
 What the library publishes: a pattern, whether an input matches it, the refusal of a pattern that
-is not I-Regexp, and the type of a source of general categories. The syntax tree, the automaton and
-the vocabulary of general categories are its own, so that none of them is a promise to a caller.
+is not I-Regexp, that of one for its length, and the type of a source of general categories. The
+syntax tree, the automaton and the vocabulary of general categories are its own, so that none of
+them is a promise to a caller.
 """
 
 from typing import Any, cast
@@ -10,13 +11,14 @@ import pytest
 
 import ltr8
 import ltr8.iregex as library
-from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
 
 
-def test_is_parse_iregex_its_error_its_result_and_the_type_of_a_source() -> None:
+def test_is_parse_iregex_its_errors_its_result_and_the_type_of_a_source() -> None:
     assert sorted(library.__all__) == [
         "GeneralCategorySource",
         "IRegex",
+        "IRegexConstraintError",
         "IRegexSyntaxError",
         "parse_iregex",
     ]
@@ -71,6 +73,15 @@ def test_gives_its_error_a_description_a_pattern_and_a_position_alone() -> None:
     plain = {name for name in dir(ValueError("x")) if not name.startswith("_")}
     own = {name for name in dir(caught.value) if not name.startswith("_")} - plain
     assert own == {"description", "pattern", "position"}
+
+
+def test_gives_the_error_of_a_length_no_position() -> None:
+    # No character of a pattern refused for its length is at fault.
+    with pytest.raises(IRegexConstraintError) as caught:
+        parse_iregex("(", min_length=2)
+    plain = {name for name in dir(ValueError("x")) if not name.startswith("_")}
+    own = {name for name in dir(caught.value) if not name.startswith("_")} - plain
+    assert own == {"constraint", "description", "pattern"}
 
 
 def test_is_published_in_a_namespace_package() -> None:

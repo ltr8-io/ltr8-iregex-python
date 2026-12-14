@@ -16,10 +16,11 @@ import re
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
 
 ROOT = Path(__file__).resolve().parent.parent
 SUITE = ROOT / ".suite"
@@ -32,8 +33,11 @@ _SURROGATE = re.compile("[\ud800-\udfff]")
 # Every byte a file may hold: printable ASCII and the line feed.
 _ALLOWED_BYTES = bytes([0x0A, *range(0x20, 0x7F)])
 _FILE_KEYS = frozenset({"family", "about", "cases"})
-_CASE_KEYS = frozenset({"id", "pattern", "categories", "refused", "accepted"})
+_CASE_KEYS = frozenset({"id", "pattern", "categories", "options", "refused", "accepted"})
+_OPTIONS_KEYS = frozenset({"min_length", "max_length"})
 _REFUSED_KEYS = frozenset({"description", "position", "message"})
+_DECLINED_KEYS = frozenset({"constraint", "description", "message"})
+_NO_PARSER_KEYS = frozenset({"options"})
 _ACCEPTED_KEYS = frozenset({"matches", "rejects"})
 # What a failure shows of a pattern or an input, the suite's reaching 200,000 code points.
 _SHOWN = 80
@@ -69,9 +73,25 @@ class SharedSource:
 
 @dataclass(frozen=True)
 class Refusal:
+    """Refused as no I-Regexp."""
+
     description: str
     position: int
     message: str
+
+
+@dataclass(frozen=True)
+class Declined:
+    """Refused for its length."""
+
+    constraint: str
+    description: str
+    message: str
+
+
+@dataclass(frozen=True)
+class NoParser:
+    """The case's options make no parser: here, a call of `parse_iregex` that takes them."""
 
 
 @dataclass(frozen=True)
@@ -85,7 +105,9 @@ class Case:
     id: str
     pattern: str
     shared: bool
-    outcome: Refusal | Acceptance
+    # The lengths the case states, by the name of their parameter; none where it states none.
+    options: dict[str, Any]
+    outcome: Refusal | Declined | NoParser | Acceptance
     # Whether the pattern or an input is written as an array, holding a lone surrogate: a case a
     # port whose strings cannot hold one skips. A Python `str` holds one, so this port skips none.
     holds_array: bool
@@ -241,6 +263,51 @@ def _texts(value: object, where: str, faults: list[str]) -> tuple[tuple[str, ...
     return tuple(texts), holds_array
 
 
+def _options(value: object, where: str, faults: list[str]) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        faults.append(f"{where}: not an object")
+        return {}
+    _keys(value, _OPTIONS_KEYS, where, faults)
+    if not value:
+        faults.append(f"{where}: holds no key")
+    for key, length in value.items():
+        if type(length) is not int or not -(2**31) <= length < 2**31:
+            faults.append(f"{where}: {key} is {length!a}, no integer of 32 bits")
+    return value
+
+
+def _refused(value: object, where: str, faults: list[str]) -> Refusal | Declined | NoParser | None:
+    """One of the three forms, told apart by the keys `options` and `constraint`."""
+    if not isinstance(value, dict):
+        faults.append(f"{where}: not an object")
+        return None
+    if "options" in value:
+        _keys(value, _NO_PARSER_KEYS, where, faults)
+        if value["options"] is not True:
+            faults.append(f"{where}: options is {value['options']!a}, not true")
+        return NoParser()
+    _keys(value, _DECLINED_KEYS if "constraint" in value else _REFUSED_KEYS, where, faults)
+    description = value.get("description")
+    message = value.get("message")
+    if not isinstance(description, str):
+        faults.append(f"{where}: the description is no string")
+        return None
+    if not isinstance(message, str):
+        faults.append(f"{where}: the message is no string")
+        return None
+    if "constraint" in value:
+        constraint = value["constraint"]
+        if constraint not in ("MIN_LENGTH", "MAX_LENGTH"):
+            faults.append(f"{where}: the constraint is {constraint!a}")
+            return None
+        return Declined(constraint, description, message)
+    position = value.get("position")
+    if type(position) is not int:
+        faults.append(f"{where}: the position is no integer")
+        return None
+    return Refusal(description, position, message)
+
+
 def _case(value: object, family: str, index: int, faults: list[str]) -> Case | None:
     where = f"cases[{index}]"
     if not isinstance(value, dict):
@@ -264,27 +331,16 @@ def _case(value: object, family: str, index: int, faults: list[str]) -> Case | N
     if shared and value["categories"] != "shared":
         faults.append(f"{where}: categories is {value['categories']!a}, not 'shared'")
 
-    outcome: Refusal | Acceptance | None = None
+    options = _options(value["options"], f"{where}.options", faults) if "options" in value else {}
+
+    outcome: Refusal | Declined | NoParser | Acceptance | None = None
     holds_array = pattern is not None and pattern[1]
     if ("refused" in value) == ("accepted" in value):
         faults.append(f"{where}: holds both or neither of refused and accepted")
     elif "refused" in value:
-        refused = value["refused"]
-        if not isinstance(refused, dict):
-            faults.append(f"{where}.refused: not an object")
-        else:
-            _keys(refused, _REFUSED_KEYS, f"{where}.refused", faults)
-            description = refused.get("description")
-            position = refused.get("position")
-            message = refused.get("message")
-            if not isinstance(description, str):
-                faults.append(f"{where}.refused: the description is no string")
-            if type(position) is not int:
-                faults.append(f"{where}.refused: the position is no integer")
-            if not isinstance(message, str):
-                faults.append(f"{where}.refused: the message is no string")
-            if isinstance(description, str) and type(position) is int and isinstance(message, str):
-                outcome = Refusal(description, position, message)
+        outcome = _refused(value["refused"], f"{where}.refused", faults)
+        if isinstance(outcome, NoParser) and "options" not in value:
+            faults.append(f"{where}: refused for its options, and holds none")
     else:
         accepted = value["accepted"]
         if not isinstance(accepted, dict):
@@ -299,7 +355,7 @@ def _case(value: object, family: str, index: int, faults: list[str]) -> Case | N
 
     if len(faults) > count or not isinstance(identifier, str) or pattern is None or outcome is None:
         return None
-    return Case(identifier, pattern[0], shared, outcome, holds_array)
+    return Case(identifier, pattern[0], shared, options, outcome, holds_array)
 
 
 @cache
@@ -351,18 +407,33 @@ def judge(case: Case) -> list[str]:
     source = SharedSource() if case.shared else None
     regex: IRegex
     try:
-        regex = parse_iregex(case.pattern) if source is None else parse_iregex(case.pattern, source)
+        if source is None:
+            regex = parse_iregex(case.pattern, **case.options)
+        else:
+            regex = parse_iregex(case.pattern, source, **case.options)
     except IRegexSyntaxError as error:
         if not isinstance(case.outcome, Refusal):
-            return [f"refused, and the case accepts it: {str(error)!a}"]
+            return [f"refused as no I-Regexp, and the case does not: {str(error)!a}"]
         return [
             *_compare("description", case.outcome.description, error.description),
             *_compare("position", case.outcome.position, error.position),
             *_compare("message", case.outcome.message, str(error)),
         ]
+    except IRegexConstraintError as error:
+        if not isinstance(case.outcome, Declined):
+            return [f"refused for its length, and the case does not: {str(error)!a}"]
+        return [
+            *_compare("constraint", case.outcome.constraint, error.constraint),
+            *_compare("description", case.outcome.description, error.description),
+            *_compare("message", case.outcome.message, str(error)),
+        ]
     except Exception as error:
+        if isinstance(case.outcome, NoParser) and isinstance(error, ValueError):
+            return []
         return [f"parsing raised {type(error).__name__}: {str(error)!a}"]
-    if isinstance(case.outcome, Refusal):
+    if isinstance(case.outcome, NoParser):
+        return ["accepted, and the case's options make no parser"]
+    if not isinstance(case.outcome, Acceptance):
         return [f"accepted, and the case refuses it with {case.outcome.message!a}"]
 
     differences: list[str] = []

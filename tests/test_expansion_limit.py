@@ -8,7 +8,7 @@ import pytest
 from ltr8.iregex import parse_iregex
 from ltr8.iregex._nfa import MAX_INSTRUCTIONS, size_of
 from ltr8.iregex._parse import parse_tree
-from tests.helpers import Random, refusal
+from tests.helpers import Random, matcher_of_any, refusal
 
 TOO_LARGE = "pattern expands to too many states to compile"
 
@@ -137,9 +137,10 @@ def test_repeats_an_atom_that_compiles_to_nothing_at_no_cost(pattern: str) -> No
 
 
 def test_charges_a_copy_the_instructions_it_adds_not_the_length_of_its_atom() -> None:
-    regex = parse_iregex(f"({'()' * 100_000}a){{199998}}")
-    assert regex.matches("a" * 199_998) is True
-    assert regex.matches("a" * 199_997) is False
+    # Longer than any max_length admits, so that a walk of the atom for each copy would not finish.
+    matches = matcher_of_any(f"({'()' * 100_000}a){{199998}}")
+    assert matches("a" * 199_998) is True
+    assert matches("a" * 199_997) is False
 
 
 def test_matches_a_pattern_at_the_limit_without_raising() -> None:

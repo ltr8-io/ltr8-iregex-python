@@ -1,14 +1,13 @@
 """
 Groups nest at most `MAX_NESTING` deep, refused past that where the pattern is parsed, and neither
 a pattern nested to the limit nor a long run of any other construct takes more stack than a small
-one has: no `RecursionError` escapes `parse_iregex` or `matches`.
+one has: no `RecursionError` escapes a parse or a match.
 """
 
 import pytest
 
-from ltr8.iregex import parse_iregex
 from ltr8.iregex._parse import MAX_NESTING
-from tests.helpers import on_a_small_stack, refusal
+from tests.helpers import longest, matcher_of_any, on_a_small_stack, refusal
 
 D = MAX_NESTING
 N = 100_000
@@ -25,7 +24,8 @@ NESTED_TO_THE_LIMIT = [
 ]
 
 # 100,000 of one construct side by side, each pattern within the expansion limit, and an input it
-# matches.
+# matches. No `max_length` admits a pattern so long, and one that is admitted could take a little
+# stack for each construct unseen.
 LONG_RUNS = [
     ("branches", "|" * (N - 1), ""),
     ("pieces of a sequence", "a" * N, "a" * N),
@@ -48,7 +48,7 @@ def test_a_pattern_nested_to_the_limit_parses_and_matches_on_a_small_stack(
     pattern: str, text: str
 ) -> None:
     def task() -> None:
-        regex = parse_iregex(pattern)
+        regex = longest(pattern)
         assert regex.matches(text) is True
         assert regex.matches("x") is False
 
@@ -58,7 +58,7 @@ def test_a_pattern_nested_to_the_limit_parses_and_matches_on_a_small_stack(
 @pytest.mark.parametrize("prefix", ["", "a", "x|", "[a](b)"], ids=repr)
 def test_one_level_past_the_limit_is_refused_at_the_group_that_crosses(prefix: str) -> None:
     depth = MAX_NESTING + 1
-    e = refusal(prefix + "(" * depth + "a" + ")" * depth)
+    e = refusal(prefix + "(" * depth + "a" + ")" * depth, longest)
     assert e.description == "groups are nested too deeply"
     assert e.position == len(prefix) + MAX_NESTING
 
@@ -66,13 +66,14 @@ def test_one_level_past_the_limit_is_refused_at_the_group_that_crosses(prefix: s
 @pytest.mark.parametrize("siblings", [1, 2, 3])
 def test_the_limit_counts_open_groups_not_groups(siblings: int) -> None:
     nested = "(" * D + "a" + ")" * D
-    assert parse_iregex(nested * siblings).matches("a" * siblings) is True
+    assert longest(nested * siblings).matches("a" * siblings) is True
 
 
 @pytest.mark.parametrize("depth", [MAX_NESTING + 1, 100_000])
 def test_a_nest_is_refused_on_a_small_stack(depth: int) -> None:
     def task() -> None:
-        assert refusal("(" * depth + "a" + ")" * depth).position == MAX_NESTING
+        nest = "(" * depth + "a" + ")" * depth
+        assert refusal(nest, matcher_of_any).position == MAX_NESTING
 
     on_a_small_stack(task)
 
@@ -84,6 +85,6 @@ def test_a_nest_is_refused_on_a_small_stack(depth: int) -> None:
 )
 def test_no_other_construct_takes_stack_per_element(pattern: str, text: str) -> None:
     def task() -> None:
-        assert parse_iregex(pattern).matches(text) is True
+        assert matcher_of_any(pattern)(text) is True
 
     on_a_small_stack(task)
