@@ -4,8 +4,11 @@ cannot break a line or reorder one, and the message is of bounded length, while 
 pattern whole.
 """
 
+from typing import Any
+
 import pytest
 
+from ltr8.iregex import parse_iregex
 from tests.helpers import matcher_of_any, refusal
 
 
@@ -150,3 +153,40 @@ def test_shows_the_end_of_a_long_pattern_refused_for_its_expansion() -> None:
         "pattern expands to too many states to compile (at position 71 in"
         ' "...' + "x" * 55 + 'a{200000}")'
     )
+
+
+class _Odd(str):
+    """A ``str`` whose own methods say what is not so: a ``str`` subclass such as ``Markup``."""
+
+    __slots__ = ()
+
+    def __getitem__(self, key: Any) -> Any:
+        return "X" if isinstance(key, int) else _Odd("X" * len(range(*key.indices(len(self)))))
+
+    def __repr__(self) -> str:
+        return "<Odd>"
+
+    def translate(self, table: Any) -> str:
+        return "<translate>"
+
+
+@pytest.mark.parametrize("pattern", ["a(b", "\\d", "a" * 80 + "(", "[a-", "ok\n\\d"])
+def test_a_str_subclass_is_read_as_the_str_it_is(pattern: str) -> None:
+    plain = refusal(pattern)
+    odd = refusal(_Odd(pattern))
+    assert str(odd) == str(plain)
+    assert (odd.description, odd.position) == (plain.description, plain.position)
+    assert type(odd.pattern) is str
+    assert odd.pattern == pattern
+    assert "Odd" not in str(odd)
+    assert "translate" not in str(odd)
+
+
+def test_a_pattern_that_is_a_str_subclass_is_held_as_a_str() -> None:
+    regex = parse_iregex(_Odd("a(b|c)"))
+    assert type(regex.pattern) is str
+    assert regex.pattern == "a(b|c)"
+    assert repr(regex) == "parse_iregex('a(b|c)')"
+    assert regex.matches("ab")
+    assert not regex.matches("ad")
+    assert regex == parse_iregex("a(b|c)")
