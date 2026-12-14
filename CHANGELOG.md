@@ -20,6 +20,8 @@ What else changes:
 - Added: `parse_iregex` takes the least and the greatest length of a pattern, `min_length` and
   `max_length`, by keyword. A pickle of a pattern longer than 1,024 loads in this version and not in
   1.0.0 ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+- Fixed: a refusal that is pickled or copied keeps what a caller added to it, its notes and its
+  attributes ([#24](https://github.com/ltr8-io/ltr8-iregex/issues/24)).
 
 ## 1.0.0 - 2026-12-09
 
