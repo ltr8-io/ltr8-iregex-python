@@ -102,9 +102,12 @@ class IRegexSyntaxError(ValueError):
         self.pattern = pattern
         self.position = position
 
-    def __reduce__(self) -> tuple[type[IRegexSyntaxError], tuple[str, str, int]]:
-        # The message is built from the three; unpickling passes them to the constructor again.
-        return type(self), (self.description, self.pattern, self.position)
+    def __reduce__(
+        self,
+    ) -> tuple[type[IRegexSyntaxError], tuple[str, str, int], dict[str, object]]:
+        # The message is built from the three; unpickling passes them to the constructor again. The
+        # rest, such as the notes, is what a caller added.
+        return type(self), (self.description, self.pattern, self.position), self.__dict__
 
 
 class IRegexConstraintError(ValueError):
@@ -142,6 +145,10 @@ class IRegexConstraintError(ValueError):
 
     def __reduce__(
         self,
-    ) -> tuple[type[IRegexConstraintError], tuple[Literal["MIN_LENGTH", "MAX_LENGTH"], str, str]]:
+    ) -> tuple[
+        type[IRegexConstraintError],
+        tuple[Literal["MIN_LENGTH", "MAX_LENGTH"], str, str],
+        dict[str, object],
+    ]:
         # As IRegexSyntaxError's: the message is built from the three again.
-        return type(self), (self.constraint, self.description, self.pattern)
+        return type(self), (self.constraint, self.description, self.pattern), self.__dict__

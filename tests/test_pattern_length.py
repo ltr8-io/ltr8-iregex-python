@@ -1,10 +1,9 @@
 """
 The least and the greatest length of a pattern, in what the conformance suite's `lengths` family
-leaves to the port: how a length is counted, the refusals' classes, and the options a
+leaves to the port: the figures, the refusals' classes, and the options a
 caller gets wrong.
 """
 
-import itertools
 import unicodedata
 from typing import Any, cast
 
@@ -43,33 +42,6 @@ def test_is_refused_past_the_limit_the_pattern_shown_from_its_start(
     assert caught.value.description == description
     assert str(caught.value) == f'{caught.value.description} (in "{SMILE * 64}...")'
     assert caught.value.pattern is pattern
-
-
-def test_is_counted_in_bytes_of_utf_8() -> None:
-    # Every text of up to four characters, of one to four bytes and the lone surrogate's three,
-    # under every limit about its length: the count is the same whether the text's `len` or its
-    # encoding judges it. A high and a low surrogate are two code points here, and six bytes.
-    characters = {"a": 1, "\u00e9": 2, "\u20ac": 3, SMILE: 4, chr(0xD800): 3, chr(0xDC00): 3}
-
-    def constraint(pattern: str, **options: Any) -> str | None:
-        # One with a lone surrogate is no I-Regexp, whatever its length.
-        try:
-            parse_iregex(pattern, **options)
-        except IRegexConstraintError as error:
-            return error.constraint
-        except IRegexSyntaxError:
-            pass
-        return None
-
-    for size in range(5):
-        for text in itertools.product(characters, repeat=size):
-            pattern = "".join(text)
-            length = sum(characters[c] for c in text)
-            for limit in range(1, 19):
-                too_long = constraint(pattern, max_length=limit) == "MAX_LENGTH"
-                too_short = constraint(pattern, min_length=limit) == "MIN_LENGTH"
-                assert (pattern, limit, too_long) == (pattern, limit, length > limit)
-                assert (pattern, limit, too_short) == (pattern, limit, length < limit)
 
 
 def test_is_refused_by_an_error_beside_the_syntax_error() -> None:

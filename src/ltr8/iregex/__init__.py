@@ -42,6 +42,7 @@ from ._errors import IRegexConstraintError, IRegexSyntaxError
 from ._nfa import compile_nfa
 from ._parse import parse_tree
 from ._pike import matcher_of
+from ._utf8_length import is_longer_than, is_shorter_than
 
 __all__ = [
     "GeneralCategorySource",
@@ -57,16 +58,6 @@ IRegexConstraintError.__module__ = __name__
 
 _DEFAULT_MAX_LENGTH = 1_024
 _GREATEST_MAX_LENGTH = 8_192
-
-
-def _is_longer_than(limit: int, pattern: str) -> bool:
-    """
-    Whether ``pattern`` is more than ``limit`` bytes of UTF-8. A code point is one to four of them,
-    a lone surrogate counted as three, so most patterns are judged by their ``len`` alone.
-    """
-    if len(pattern) > limit or 4 * len(pattern) <= limit:
-        return len(pattern) > limit
-    return len(pattern.encode("utf-8", "surrogatepass")) > limit
 
 
 @final
@@ -132,7 +123,7 @@ class IRegex:
         arguments = (self._pattern, self._general_category)
         # Only a pattern past the default needs the option, and without it 1.0.0, which has no such
         # option, reads the pickle too.
-        if not _is_longer_than(_DEFAULT_MAX_LENGTH, self._pattern):
+        if not is_longer_than(self._pattern, _DEFAULT_MAX_LENGTH):
             return parse_iregex, arguments
         return partial(parse_iregex, max_length=_GREATEST_MAX_LENGTH), arguments
 
@@ -189,10 +180,10 @@ def parse_iregex(
         raise ValueError(f"max_length is {max_length}, and is from 1 to {_GREATEST_MAX_LENGTH}")
     if min_length > max_length:
         raise ValueError(f"min_length is {min_length}, above the max_length of {max_length}")
-    if not _is_longer_than(min_length - 1, pattern):
+    if is_shorter_than(pattern, min_length):
         description = f"pattern is shorter than the minimum length of {min_length} in UTF-8 bytes"
         raise IRegexConstraintError("MIN_LENGTH", description, pattern)
-    if _is_longer_than(max_length, pattern):
+    if is_longer_than(pattern, max_length):
         description = f"pattern is longer than the maximum length of {max_length} in UTF-8 bytes"
         raise IRegexConstraintError("MAX_LENGTH", description, pattern)
     matcher = matcher_of(compile_nfa(parse_tree(pattern), pattern, general_category))

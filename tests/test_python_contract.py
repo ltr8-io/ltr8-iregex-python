@@ -154,6 +154,25 @@ def test_pickles_a_refusal_of_a_length_whole(protocol: int) -> None:
     assert str(restored) == f'{restored.description} (in "a\\u000Ab")'
 
 
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@pytest.mark.parametrize("pattern", [")", "a" * 1_025], ids=["syntax", "constraint"])
+def test_keeps_what_a_caller_added_to_a_refusal(pattern: str, protocol: int) -> None:
+    with pytest.raises((IRegexSyntaxError, IRegexConstraintError)) as caught:
+        parse_iregex(pattern)
+    error: Any = caught.value
+    error.add_note("in the third rule")
+    error.rule = 3
+    for restored in [
+        pickle.loads(pickle.dumps(error, protocol)),
+        copy.copy(error),
+        copy.deepcopy(error),
+    ]:
+        assert type(restored) is type(error)
+        assert restored.__notes__ == ["in the third rule"]
+        assert restored.rule == 3
+        assert str(restored) == str(error)
+
+
 def test_unpickles_a_refusal_by_constructing_it() -> None:
     error = refusal("ab\\d")
     reduced = error.__reduce__()
