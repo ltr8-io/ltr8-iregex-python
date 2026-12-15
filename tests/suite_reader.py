@@ -57,7 +57,7 @@ EXPECTED = {
     "code-points.json": 48,
     "corpus.json": 13_524,
     "grammar.json": 154,
-    "lengths.json": 207,
+    "lengths.json": 211,
     "limits.json": 465,
     "quamina.json": 997,
     "quantifiers.json": 92,
