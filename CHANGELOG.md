@@ -25,11 +25,14 @@ What breaks:
   `ltr8.unicode_units.quote`.
 - **A pickle that 1.0.0 made of a pattern longer than 1,024 does not load**, for the same reason: it
   calls `parse_iregex` with no limit stated. Unpickling raises `IRegexConstraintError`; the
-  pattern is not in the pickle's error, and is parsed again by the caller who has it. Every other pickle of 1.0.0 loads
-  ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+  pattern is not in the pickle's error, and is parsed again by the caller who has it. Every other
+  pickle of 1.0.0 loads ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
 
 What else changes:
 
+- Changed: the message of a category source's bad answer escapes the answer by the units library's
+  set (`ltr8.unicode_units.escape`), where it was escaped by this library's own list, and names the
+  code point by `code_point_name`.
 - Added: a dependency on ltr8-unicode-units (`ltr8-unicode-units>=1.0,<2`), which names a code
   point in the message of a category source's bad answer. A length counts code points, a lone
   surrogate one, as every limit of the ltr8 libraries does
