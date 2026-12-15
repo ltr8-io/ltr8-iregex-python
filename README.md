@@ -108,7 +108,8 @@ skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 bytes of UTF-
   other raises a plain `ValueError`. Both are passed by keyword.
 - **A pattern of a refused length is not malformed**, so its refusal is another error.
   `IRegexConstraintError` names the option that refused it, `'MIN_LENGTH'` or `'MAX_LENGTH'`, and
-  has no position. Neither it nor `IRegexSyntaxError` is a subclass of the other:
+  has no position. A minor version may add a constraint; a caller that matches every constraint
+  keeps a default arm. Neither it nor `IRegexSyntaxError` is a subclass of the other:
 
   ```python
   try:

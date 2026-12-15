@@ -126,7 +126,8 @@ class IRegexConstraintError(ValueError):
 
     Attributes:
         constraint: The option that refused the pattern: ``'MIN_LENGTH'``, or ``'MAX_LENGTH'``, set
-            or by default.
+            or by default. A minor version may add a constraint; a caller that matches every
+            constraint keeps a default arm.
         description: Why the pattern was refused, without the pattern, for a caller that words its
             own message.
         pattern: The pattern refused, whole, as a plain ``str``: an instance of a subclass of
