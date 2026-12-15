@@ -67,12 +67,12 @@ def test_names_its_error_for_a_traceback() -> None:
     assert type(caught.value).__name__ == "IRegexSyntaxError"
 
 
-def test_gives_its_error_a_description_a_pattern_and_a_position_alone() -> None:
+def test_gives_its_error_a_description_and_a_position_alone() -> None:
     with pytest.raises(IRegexSyntaxError) as caught:
         parse_iregex("(")
     plain = {name for name in dir(ValueError("x")) if not name.startswith("_")}
     own = {name for name in dir(caught.value) if not name.startswith("_")} - plain
-    assert own == {"description", "pattern", "position"}
+    assert own == {"description", "position"}
 
 
 def test_gives_the_error_of_a_length_no_position() -> None:
@@ -81,7 +81,7 @@ def test_gives_the_error_of_a_length_no_position() -> None:
         parse_iregex("(", min_length=2)
     plain = {name for name in dir(ValueError("x")) if not name.startswith("_")}
     own = {name for name in dir(caught.value) if not name.startswith("_")} - plain
-    assert own == {"constraint", "description", "pattern"}
+    assert own == {"constraint", "description"}
 
 
 def test_is_published_in_a_namespace_package() -> None:

@@ -2,7 +2,9 @@
 
 A Python library, `ltr8.iregex`: `src/ltr8/iregex/_parse.py` reads a pattern into a tree,
 `_nfa.py` compiles the tree, and `_pike.py` matches whole strings against the result without
-backtracking. It depends on nothing. Never delegate to `re`, not even for a helper scan: it is a
+backtracking. Its one dependency is of the ltr8 family, ltr8-unicode-units, which names a code point
+in a message: a `str` is code points already, so the length is `len`, and this library holds no copy of
+what that one answers. Never delegate to `re`, not even for a helper scan: it is a
 laxer superset of I-Regexp and not ReDoS-safe.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
@@ -183,7 +185,8 @@ at the upload: PyPI refuses to exchange the job's token, answering `invalid-publ
 
 ## Conventions
 
-- Python 3.11, and no runtime dependency; the dev tools are the `dev` dependency group, each pinned
+- Python 3.11, and no runtime dependency outside the ltr8 libraries: `ltr8-unicode-units>=1.0,<2`
+  alone. The dev tools are the `dev` dependency group, each pinned
   exactly so that a tool's release breaks no build. A change moves a pin.
 - `ltr8` is a namespace package, with no `src/ltr8/__init__.py`. Every module under
   `src/ltr8/iregex/` but `__init__.py` is private, its name prefixed `_`.
@@ -229,9 +232,9 @@ Each is easy to break silently; the test that holds it is named.
   (`test_surface.py`). Its equality and hash, its `repr` when no source is passed, its pickling and
   copying, and the `TypeError` for an argument of the wrong type, are held by
   `test_python_contract.py`.
-- `parse_iregex` judges the pattern's length first, in bytes of UTF-8: 1,024 by default and 8,192 at
-  most (`test_pattern_length.py`, and the suite's `lengths` family). `_utf8_length.py` has the two
-  checks, each a yes or a no (`test_utf8_length.py`). A test that needs a pattern longer than any
+- `parse_iregex` judges the pattern's length first, in code points, a lone surrogate one: 1,024 by
+  default and 8,192 at most, by the `str`'s own `len` (`test_pattern_length.py`, and the suite's
+  `lengths` family). A test that needs a pattern longer than any
   `max_length` admits uses `helpers.matcher_of_any`.
 - `IRegexConstraintError` has no position (`test_surface.py`), and neither it nor
   `IRegexSyntaxError` is a subclass of the other (`test_pattern_length.py`).
@@ -259,8 +262,9 @@ Each is easy to break silently; the test that holds it is named.
 - A class or category escape compiles once to a test that every copy shares; a test is a binary
   search (`bisect`) over sorted, disjoint ranges and at most one question to the category source,
   never a pass over the members (`test_code_point_set.py`).
-- Whatever a description or message quotes of the pattern goes through `show_code_points`, and the
-  message shows at most 64 code points of the pattern (`test_refusal_message.py`).
+- A refusal holds nothing of the pattern: its message is the description and the position, a
+  length's the description alone, and no field, note or cause holds a character of the pattern
+  (`test_refusal_message.py`, which plants a pattern of marker characters in every refusing path).
 - `IRegexSyntaxError.position` is the code-point index, which is the `str` index, of the first code
   point of the construct refused, a construct cut short by the end included
   (`test_refusal_position.py`).

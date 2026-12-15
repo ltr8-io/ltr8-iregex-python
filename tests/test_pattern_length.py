@@ -14,34 +14,73 @@ from ltr8.iregex import IRegexConstraintError, IRegexSyntaxError, parse_iregex
 SMILE = "\U0001f600"
 
 
+# One code point of each width in UTF-8 and UTF-16: one, two, three and four octets, and a lone
+# surrogate, which has none and counts one.
+CHARACTERS = ["a", "\u00e9", "\u20ac", SMILE, "\ud800"]
+
+
 def test_is_at_most_1024_by_default_and_8192_at_most() -> None:
-    # The figures README.md states, in bytes of UTF-8, of which a supplementary character is four.
-    assert len(parse_iregex(SMILE * 256).pattern.encode()) == 1_024
-    assert len(parse_iregex(SMILE * 2_048, max_length=8_192).pattern.encode()) == 8_192
+    assert len(parse_iregex("a" * 1_024).pattern) == 1_024
+    assert len(parse_iregex("a" * 8_192, max_length=8_192).pattern) == 8_192
     with pytest.raises(ValueError, match="max_length"):
         parse_iregex("a", max_length=8_193)
 
 
+@pytest.mark.parametrize("character", CHARACTERS, ids=ascii)
 @pytest.mark.parametrize(
     ("limit", "options"),
     [
         (1_024, {}),
         (1_024, {"general_category": unicodedata.category}),
         (8_192, {"max_length": 8_192}),
+        (3, {"max_length": 3}),
     ],
     ids=repr,
 )
-def test_is_refused_past_the_limit_the_pattern_shown_from_its_start(
-    limit: int, options: dict[str, Any]
+def test_counts_code_points_at_the_limit_one_under_and_one_over(
+    character: str, limit: int, options: dict[str, Any]
 ) -> None:
-    pattern = SMILE * (limit // 4) + "a"
-    with pytest.raises(IRegexConstraintError) as caught:
-        parse_iregex(pattern, **options)
-    assert caught.value.constraint == "MAX_LENGTH"
-    description = f"pattern is longer than the maximum length of {limit} in UTF-8 bytes"
-    assert caught.value.description == description
-    assert str(caught.value) == f'{caught.value.description} (in "{SMILE * 64}...")'
-    assert caught.value.pattern is pattern
+    # A literal is no I-Regexp for a lone surrogate, so it is read to its refusal as a syntax error:
+    # the length is judged first, and a pattern within it reaches the grammar.
+    lone = character == "\ud800"
+    for count, refused in ((limit - 1, False), (limit, False), (limit + 1, True)):
+        pattern = character * count
+        if refused:
+            with pytest.raises(IRegexConstraintError) as caught:
+                parse_iregex(pattern, **options)
+            assert caught.value.constraint == "MAX_LENGTH"
+            description = f"pattern is longer than the maximum length of {limit} in code points"
+            assert caught.value.description == description
+            assert str(caught.value) == description
+        elif lone:
+            with pytest.raises(IRegexSyntaxError):
+                parse_iregex(pattern, **options)
+        else:
+            assert parse_iregex(pattern, **options).pattern == pattern
+
+
+@pytest.mark.parametrize("character", CHARACTERS, ids=ascii)
+def test_counts_the_least_length_in_code_points(character: str) -> None:
+    for count, refused in ((2, True), (3, False), (4, False)):
+        pattern = character * count
+        if refused:
+            with pytest.raises(IRegexConstraintError) as caught:
+                parse_iregex(pattern, min_length=3)
+            assert caught.value.constraint == "MIN_LENGTH"
+            assert str(caught.value) == (
+                "pattern is shorter than the minimum length of 3 in code points"
+            )
+        elif character == "\ud800":
+            with pytest.raises(IRegexSyntaxError):
+                parse_iregex(pattern, min_length=3)
+        else:
+            parse_iregex(pattern, min_length=3)
+
+
+def test_counts_a_high_and_a_low_surrogate_as_two_code_points() -> None:
+    # A UTF-16 count would see the one character they encode in a host that joins them.
+    with pytest.raises(IRegexConstraintError):
+        parse_iregex("\ud83d\ude00" * 513)
 
 
 def test_is_refused_by_an_error_beside_the_syntax_error() -> None:

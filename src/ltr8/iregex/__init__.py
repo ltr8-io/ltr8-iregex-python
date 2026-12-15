@@ -1,7 +1,8 @@
 """
 An implementation of I-Regexp, the interoperable regular expression format of RFC 9485.
 
-It names no type of any other library, carries no Unicode data and has no dependency.
+It names no type of any other library, carries no Unicode data, and depends on ltr8-unicode-units
+alone.
 
 ``parse_iregex`` validates a pattern against the RFC's grammar, rejecting anything outside the
 interoperable subset (``\\d``, ``\\w``, ``\\s``, character-class subtraction, capture and
@@ -10,8 +11,8 @@ no separate rejection pass needed, and compiles it. The resulting ``IRegex`` mat
 linear in the input, with no backtracking, so no ReDoS. What is published is the pattern, the
 match and the refusal: the syntax tree and the automaton are the library's own.
 
-**A pattern is bounded where it is parsed, never where it is matched.** It is at most 1,024 bytes
-of UTF-8 long, or up to 8,192 where ``max_length`` says so, and a longer one is refused, as an
+**A pattern is bounded where it is parsed, never where it is matched.** It is at most 1,024 code
+points long, or up to 8,192 where ``max_length`` says so, and a longer one is refused, as an
 ``IRegexConstraintError``, before its grammar is judged. A bounded quantifier repeats its atom when
 compiled, so ``a{0,1000000}`` or the nested ``(a{1000}){1000}`` would compile to an enormous
 automaton; RFC 9485 allows an implementation to limit such quantifiers, and a pattern whose
@@ -42,7 +43,6 @@ from ._errors import IRegexConstraintError, IRegexSyntaxError
 from ._nfa import compile_nfa
 from ._parse import parse_tree
 from ._pike import matcher_of
-from ._utf8_length import is_longer_than, is_shorter_than
 
 __all__ = [
     "GeneralCategorySource",
@@ -126,7 +126,7 @@ class IRegex:
         arguments = (self._pattern, self._general_category)
         # Only a pattern past the default needs the option, and without it 1.0.0, which has no such
         # option, reads the pickle too.
-        if not is_longer_than(self._pattern, _DEFAULT_MAX_LENGTH):
+        if len(self._pattern) <= _DEFAULT_MAX_LENGTH:
             return parse_iregex, arguments
         return partial(parse_iregex, max_length=_GREATEST_MAX_LENGTH), arguments
 
@@ -156,7 +156,7 @@ def parse_iregex(
     input, and never about a surrogate; an exception it raises propagates from ``matches``.
 
     ``min_length`` is the least length of a pattern, 0 or more, and ``max_length`` the greatest,
-    1 to 8,192, in bytes of UTF-8, of which a lone surrogate counts as three. They are judged
+    1 to 8,192, in code points, a lone surrogate one. They are judged
     first, before the grammar is. No value lifts the limit.
 
     Raises:
@@ -172,8 +172,8 @@ def parse_iregex(
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be str, not {type(pattern).__name__}")
-    # The ``str`` it is, by ``str``'s own method: a subclass's ``__getitem__``, ``translate`` and
-    # ``__repr__`` are its own, and neither the parse, a message nor the pattern held may take them.
+    # The ``str`` it is, by ``str``'s own method: a subclass's ``__getitem__``, ``__len__`` and
+    # ``__repr__`` are its own, and neither the parse, the length nor the pattern held takes them.
     pattern = str.__getitem__(pattern, slice(None))
     if not callable(general_category):
         raise TypeError(f"general_category must be callable, not {type(general_category).__name__}")
@@ -186,13 +186,14 @@ def parse_iregex(
         raise ValueError(f"max_length is {max_length}, and is from 1 to {_GREATEST_MAX_LENGTH}")
     if min_length > max_length:
         raise ValueError(f"min_length is {min_length}, above the max_length of {max_length}")
-    if is_shorter_than(pattern, min_length):
-        description = f"pattern is shorter than the minimum length of {min_length} in UTF-8 bytes"
-        raise IRegexConstraintError("MIN_LENGTH", description, pattern)
-    if is_longer_than(pattern, max_length):
-        description = f"pattern is longer than the maximum length of {max_length} in UTF-8 bytes"
-        raise IRegexConstraintError("MAX_LENGTH", description, pattern)
-    matcher = matcher_of(compile_nfa(parse_tree(pattern), pattern, general_category))
+    length = len(pattern)
+    if length < min_length:
+        description = f"pattern is shorter than the minimum length of {min_length} in code points"
+        raise IRegexConstraintError("MIN_LENGTH", description)
+    if length > max_length:
+        description = f"pattern is longer than the maximum length of {max_length} in code points"
+        raise IRegexConstraintError("MAX_LENGTH", description)
+    matcher = matcher_of(compile_nfa(parse_tree(pattern), general_category))
     regex: IRegex = object.__new__(IRegex)
     regex._pattern = pattern
     regex._general_category = general_category

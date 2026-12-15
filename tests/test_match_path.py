@@ -153,7 +153,7 @@ def test_both_ways_ask_the_category_source_the_same_questions_at_each_step() -> 
         by_bits = Asked()
         by_threads = Asked()
         regex = parse_iregex(pattern, by_bits)
-        program = compile_nfa(parse_tree(pattern), pattern, by_threads)
+        program = compile_nfa(parse_tree(pattern), by_threads)
         assert len(program.op) <= 1024, pattern
         assert sum(1 for op in program.op if op in (CONSUME, MATCH)) <= 256, pattern
 

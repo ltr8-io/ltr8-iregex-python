@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import TypeAlias
 
 from ._category import is_regex_category
-from ._errors import IRegexSyntaxError, show_code_points
+from ._errors import IRegexSyntaxError
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,7 +118,6 @@ ClassMember: TypeAlias = Literal | ClassRange | CategoryEscape
 MAX_NESTING = 1000
 """The deepest nesting of groups admitted."""
 
-_CATEGORY_NAME_SHOWN = 16
 """The code points of an unknown category's name that its description quotes."""
 
 # The characters RFC 9485's code-point ranges carve out. A surrogate is outside every range and is
@@ -174,8 +173,8 @@ def parse_tree(pattern: str) -> RegexNode:
     ``\\s``, character-class subtraction, capture and back-references, lookaround, Unicode blocks,
     non-greedy quantifiers) is an ``IRegexSyntaxError``, no separate rejection pass needed. Each
     refusal is reported at the first code point of the construct refused, which is why a
-    production records where it starts before it advances. A fragment of the pattern a
-    description quotes is shown as ``show_code_points`` makes it.
+    production records where it starts before it advances. A description names the kind of
+    fault and no character of the pattern: a refusal holds nothing of the input.
 
     The groups open are kept on a stack of their own rather than the call stack, so that a parse
     takes the same call stack however deeply the pattern nests; ``MAX_NESTING`` bounds that stack
@@ -223,14 +222,14 @@ class _Parser:
         pos = self.pos + 1
         return self.pattern[pos] if pos < self.end else ""
 
-    def expect(self, ch: str, start: int) -> None:
+    def expect(self, ch: str, why: str, start: int) -> None:
         """Consumes ``ch``, or refuses the construct begun at ``start`` that needed it."""
         if self.current() != ch:
-            raise self.error(f"expected '{show_code_points(ch)}'", start)
+            raise self.error(why, start)
         self.pos += 1
 
     def error(self, description: str, at: int | None = None) -> IRegexSyntaxError:
-        return IRegexSyntaxError(description, self.pattern, self.pos if at is None else at)
+        return IRegexSyntaxError(description, self.pos if at is None else at)
 
     # ── Grammar productions ───────────────────────────────────────────────
 
@@ -248,7 +247,7 @@ class _Parser:
                 self.pos += 1
             elif c == ")":
                 if not open_levels:
-                    raise self.error("unexpected ')'")
+                    raise self.error("unexpected closing parenthesis")
                 self.pos += 1
                 group = Group(level.close())
                 level = open_levels.pop()
@@ -267,7 +266,7 @@ class _Parser:
             else:
                 level.pieces.append(self.piece(self.atom()))
         if open_levels:
-            raise self.error("expected ')'", level.start)
+            raise self.error("expected a closing parenthesis", level.start)
         return level.close()
 
     def piece(self, atom: RegexNode) -> RegexNode:
@@ -292,7 +291,7 @@ class _Parser:
             return self.escape()
         if c == "[":
             return self.char_class_expr()
-        raise self.error(f"unexpected '{show_code_points(c)}' where an atom was expected")
+        raise self.error("unexpected character where an atom was expected")
 
     def escape(self) -> RegexNode:
         """``SingleCharEsc`` (a literal) or ``charClassEsc`` (``\\p`` or ``\\P``)."""
@@ -300,7 +299,7 @@ class _Parser:
         self.pos += 1  # the backslash
         c = self.current()
         if not c:
-            raise self.error("trailing '\\' escape", start)
+            raise self.error("trailing backslash", start)
         if c in ("p", "P"):
             return self.category_escape(start)
         return Literal(self.single_char_esc(start), start)
@@ -312,24 +311,18 @@ class _Parser:
         """
         complement = self.current() == "P"
         self.pos += 1
-        self.expect("{", start)
+        self.expect("{", "expected an opening brace", start)
         name_start = self.pos
         name_end = self.pattern.find("}", name_start)
         if name_end < 0:
             name_end = self.end
         self.pos = name_end
-        self.expect("}", start)
+        self.expect("}", "expected a closing brace", start)
         # Every name admitted is one or two code points, so a longer one is never copied whole.
         length = name_end - name_start
-        name = self.pattern[name_start : name_start + min(length, _CATEGORY_NAME_SHOWN)]
+        name = self.pattern[name_start : name_start + min(length, 3)]
         if length > 2 or not is_regex_category(name):
-            shown = f"{name}..." if length > _CATEGORY_NAME_SHOWN else name
-            letter = "P" if complement else "p"
-            raise self.error(
-                f"'\\{letter}{{{show_code_points(shown)}}}' is not a valid I-Regexp Unicode "
-                "category",
-                start,
-            )
+            raise self.error("invalid I-Regexp Unicode category", start)
         return CategoryEscape(name, complement, start)
 
     def char_class_expr(self) -> CharClass:
@@ -382,11 +375,7 @@ class _Parser:
                     self.pos += 1  # '-'
                     high = self.cc_char()
                     if high < low:
-                        raise self.error(
-                            f"character range '{show_code_points(chr(low))}-"
-                            f"{show_code_points(chr(high))}' is out of order",
-                            pos,
-                        )
+                        raise self.error("character range is out of order", pos)
                     add(ClassRange(low, high))
                 else:
                     add(Literal(low, pos))
@@ -400,12 +389,12 @@ class _Parser:
         if c == "\\":
             self.pos += 1
             if self.pos == self.end:
-                raise self.error("trailing '\\' in character class", start)
+                raise self.error("trailing backslash in character class", start)
             return self.single_char_esc(start)
         if c and c not in _NOT_CC_CHAR and not "\ud800" <= c <= "\udfff":
             self.pos += 1
             return ord(c)
-        raise self.error(f"'{show_code_points(c)}' is not valid inside a character class", start)
+        raise self.error("invalid character inside a character class", start)
 
     def single_char_esc(self, start: int) -> int:
         """
@@ -415,7 +404,7 @@ class _Parser:
         c = self.pattern[self.pos]
         decoded = _SINGLE_CHAR_ESC.get(c)
         if decoded is None:
-            raise self.error(f"'\\{show_code_points(c)}' is not a valid I-Regexp escape", start)
+            raise self.error("invalid I-Regexp escape", start)
         self.pos += 1
         return ord(decoded)
 
@@ -447,8 +436,8 @@ class _Parser:
             else:
                 maximum = self.quant_exact(start)
                 if maximum < minimum:
-                    raise self.error(f"quantifier {{{minimum},{maximum}}} is out of order", start)
-        self.expect("}", start)
+                    raise self.error("quantifier bounds are out of order", start)
+        self.expect("}", "expected a closing brace", start)
         return minimum, maximum
 
     def quant_exact(self, start: int) -> int:
