@@ -6,17 +6,34 @@ What each version of `ltr8-iregex` changed. The versions are the project's, the 
 
 What breaks:
 
-- **A pattern longer than 1,024 bytes of UTF-8 is refused**, and 1.0.0 reads it. A higher limit
+- **A pattern longer than 1,024 code points is refused**, and 1.0.0 reads it. A higher limit
   reads it, up to 8,192: `parse_iregex(pattern, max_length=8_192)`. The refusal is the new
   `IRegexConstraintError`, a `ValueError` that is no `IRegexSyntaxError`. A pattern longer than
   8,192 is not read ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+- **A refusal holds nothing of the pattern**, so that it is safe to log whatever the pattern holds
+  ([#31](https://github.com/ltr8-io/ltr8-iregex/issues/31)). `str(error)` of an `IRegexSyntaxError`
+  is the description and the position, as in `invalid I-Regexp escape (at position 0)`, where 1.0.0
+  quoted the pattern and its pieces, and that of an `IRegexConstraintError` is its description
+  alone. `IRegexSyntaxError.pattern` and `IRegexConstraintError.pattern` are gone, and so is the
+  `pattern` argument of each constructor. A description names the kind of fault and no character,
+  so these are reworded: `unexpected closing parenthesis`, `expected a closing parenthesis`,
+  `expected an opening brace`, `expected a closing brace`, `trailing backslash`, `trailing
+  backslash in character class`, `unexpected character where an atom was expected`, `invalid
+  character inside a character class`, `invalid I-Regexp escape`, `invalid I-Regexp Unicode
+  category`, `character range is out of order` and `quantifier bounds are out of order`. A caller
+  that compares a message compares the new wording, and one that showed the pattern quotes it with
+  `ltr8.unicode_units.quote`.
 - **A pickle that 1.0.0 made of a pattern longer than 1,024 does not load**, for the same reason: it
-  calls `parse_iregex` with no limit stated. Unpickling raises `IRegexConstraintError`, whose
-  `pattern` may be parsed again with a higher limit. Every other pickle of 1.0.0 loads
+  calls `parse_iregex` with no limit stated. Unpickling raises `IRegexConstraintError`; the
+  pattern is not in the pickle's error, and is parsed again by the caller who has it. Every other pickle of 1.0.0 loads
   ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
 
 What else changes:
 
+- Added: a dependency on ltr8-unicode-units (`ltr8-unicode-units>=1.0,<2`), which names a code
+  point in the message of a category source's bad answer. A length counts code points, a lone
+  surrogate one, as every limit of the ltr8 libraries does
+  ([#31](https://github.com/ltr8-io/ltr8-iregex/issues/31)).
 - Added: `parse_iregex` takes the least and the greatest length of a pattern, `min_length` and
   `max_length`, by keyword. A pickle of a pattern longer than 1,024 loads in this version and not in
   1.0.0 ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
@@ -25,7 +42,7 @@ What else changes:
 - Fixed: a pattern that is an instance of a subclass of `str` is read as the `str` it is. Its own
   `__getitem__`, `__repr__` and `translate` were run, so that a refusal's message and the `repr`
   of the pattern showed what the subclass says, and `markupsafe.Markup` gave its own. `pattern`
-  of an `IRegex` and of a refusal is now a plain `str`.
+  of an `IRegex` is now a plain `str`.
 
 ## 1.0.0 - 2026-12-09
 

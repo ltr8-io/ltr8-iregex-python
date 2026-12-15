@@ -23,7 +23,7 @@ def matcher_of_any(pattern: str) -> Callable[[str], bool]:
     The match of `pattern` whatever its length, for a test that needs a pattern longer than any
     `max_length` admits.
     """
-    return matcher_of(compile_nfa(parse_tree(pattern), pattern, unicodedata.category))
+    return matcher_of(compile_nfa(parse_tree(pattern), unicodedata.category))
 
 
 def refusal(pattern: str, read: Callable[[str], object] = parse_iregex) -> IRegexSyntaxError:

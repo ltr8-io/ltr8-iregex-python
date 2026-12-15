@@ -1,7 +1,6 @@
 """
-A refusal's message and description can be logged whatever the pattern: what they quote of it
-cannot break a line or reorder one, and the message is of bounded length, while `pattern` is the
-pattern whole.
+A refusal holds nothing of the pattern: its message is the description and the position, and no
+field, note or cause holds a code point of it. It can be logged whatever the pattern.
 """
 
 from typing import Any
@@ -9,150 +8,115 @@ from typing import Any
 import pytest
 
 from ltr8.iregex import IRegexConstraintError, IRegexSyntaxError, parse_iregex
-from tests.helpers import matcher_of_any, refusal
+from tests.helpers import refusal
+from tests.test_refusal_position import REFUSALS
+
+# Code points that no description or message of the library holds.
+SECRET = "\u2603\U0001f600\ud800\u202e\n"
 
 
-def escape_of(code_point: int) -> str:
-    return f"\\u{code_point:04X}"
+def everything_of(error: BaseException) -> str:
+    """Each text an error shows or holds, joined: its message, repr, arguments and fields."""
+    parts = [str(error), repr(error), repr(error.args), repr(vars(error))]
+    parts += [repr(note) for note in getattr(error, "__notes__", [])]
+    parts += [repr(error.__cause__), repr(error.__context__)]
+    return " | ".join(parts)
 
 
-MESSAGES = [
-    (
-        "ok\n[INFO] forged log line\n\\d",
-        (
-            "'\\d' is not a valid I-Regexp escape (at position 26 in"
-            ' "ok\\u000A[INFO] forged log line\\u000A\\d")'
-        ),
-    ),
-    # RFC 9485's character ranges exclude the surrogates, so a lone one is no character of a
-    # pattern.
-    ("\ud800", "unexpected '\\uD800' where an atom was expected (at position 0 in \"\\uD800\")"),
-    ("a\udc00", "unexpected '\\uDC00' where an atom was expected (at position 1 in \"a\\uDC00\")"),
-    (
-        "[\ud800]",
-        "'\\uD800' is not valid inside a character class (at position 1 in \"[\\uD800]\")",
-    ),
-    ("\\\u2028", "'\\\\u2028' is not a valid I-Regexp escape (at position 0 in \"\\\\u2028\")"),
-    (
-        "[\\t-\u0001]",
-        "character range '\\u0009-\\u0001' is out of order (at position 1 in \"[\\t-\\u0001]\")",
-    ),
-    (
-        "\\p{L\r}",
-        (
-            "'\\p{L\\u000D}' is not a valid I-Regexp Unicode category"
-            ' (at position 0 in "\\p{L\\u000D}")'
-        ),
-    ),
-    (
-        "\\p{" + "X" * 1000 + "}",
-        (
-            "'\\p{" + "X" * 16 + "...}' is not a valid I-Regexp Unicode category (at position 0 in"
-            ' "\\p{' + "X" * 61 + '...")'
-        ),
-    ),
-    # A right-to-left override would display what follows it backwards, the rest of the message
-    # included.
-    ("\u202e\\d", "'\\d' is not a valid I-Regexp escape (at position 1 in \"\\u202E\\d\")"),
-    # Printable characters outside ASCII are shown as they are.
-    (
-        "\u00e9\u00a0\U0001f600\\d",
-        "'\\d' is not a valid I-Regexp escape (at position 3 in \"\u00e9\u00a0\U0001f600\\d\")",
-    ),
-]
+def assert_holds_nothing_of(error: BaseException) -> None:
+    held = everything_of(error)
+    for c in SECRET:
+        assert c not in held, hex(ord(c))
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert not getattr(error, "__notes__", [])
 
 
-@pytest.mark.parametrize(("pattern", "message"), MESSAGES, ids=range(len(MESSAGES)))
-def test_quotes_the_pattern_shown_safely(pattern: str, message: str) -> None:
-    e = refusal(pattern)
-    assert str(e) == message
-    assert e.pattern == pattern
-
-
-# Each code point that can end or forge a line of a log, in a pattern and in a description.
 @pytest.mark.parametrize(
-    "code_point",
-    [0x00, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1B, 0x1F, 0x7F, 0x80, 0x85, 0x9F, 0x2028, 0x2029],
-    ids=escape_of,
-)
-def test_shows_a_code_point_which_can_break_a_line_as_its_escape(code_point: int) -> None:
-    c = chr(code_point)
-    shown = escape_of(code_point)
-    e = refusal(f"{c}\\{c}")
-    assert e.description == f"'\\{shown}' is not a valid I-Regexp escape"
-    assert str(e) == f'{e.description} (at position 1 in "{shown}\\{shown}")'
-    assert c not in str(e)
-
-
-# Each code point with Unicode's Bidi_Control property, which changes the order the text about it
-# is shown in.
-@pytest.mark.parametrize(
-    "code_point",
+    ("pattern", "message"),
     [
-        0x061C,
-        0x200E,
-        0x200F,
-        0x202A,
-        0x202B,
-        0x202C,
-        0x202D,
-        0x202E,
-        0x2066,
-        0x2067,
-        0x2068,
-        0x2069,
+        ("ok\n[INFO] forged log line\n\\d", "invalid I-Regexp escape (at position 26)"),
+        ("\ud800", "unexpected character where an atom was expected (at position 0)"),
+        ("[\ud800]", "invalid character inside a character class (at position 1)"),
+        ("\\\u2028", "invalid I-Regexp escape (at position 0)"),
+        ("[\\t-\u0001]", "character range is out of order (at position 1)"),
+        ("\\p{L\r}", "invalid I-Regexp Unicode category (at position 0)"),
+        ("\\p{" + "X" * 1000 + "}", "invalid I-Regexp Unicode category (at position 0)"),
+        ("\u202e\\d", "invalid I-Regexp escape (at position 1)"),
+        ("\u00e9\u00a0\U0001f600\\d", "invalid I-Regexp escape (at position 3)"),
+        ("x" * 70 + "a{200000}", "pattern expands to too many states to compile (at position 71)"),
     ],
-    ids=escape_of,
+    ids=range(10),
 )
-def test_shows_a_bidirectional_control_as_its_escape(code_point: int) -> None:
-    c = chr(code_point)
-    shown = escape_of(code_point)
-    e = refusal(f"{c}\\{c}")
-    assert e.description == f"'\\{shown}' is not a valid I-Regexp escape"
-    assert str(e) == f'{e.description} (at position 1 in "{shown}\\{shown}")'
-    assert c not in str(e)
+def test_is_the_description_and_the_position_alone(pattern: str, message: str) -> None:
+    error = refusal(pattern)
+    assert str(error) == message
+    assert str(error) == f"{error.description} (at position {error.position})"
 
 
-# The code points on either side of the bidirectional controls, none of which reorders text.
+# A pattern that begins with a quantifier would quantify the secret before it.
+BEHIND_THE_SECRET = [row for row in REFUSALS if not row[0].startswith(("*", "{"))]
+
+
+@pytest.mark.parametrize(("pattern", "description", "position"), BEHIND_THE_SECRET)
+def test_holds_nothing_of_a_pattern_that_has_the_secret_before_the_fault(
+    pattern: str, description: str, position: int
+) -> None:
+    # The secret is read as literals, then the fault: each refusing path, with text in front of it.
+    prefix = "\u2603\U0001f600\u202e"
+    error = refusal(prefix + pattern)
+    assert error.description == description
+    assert error.position == position + len(prefix)
+    assert_holds_nothing_of(error)
+
+
 @pytest.mark.parametrize(
-    "code_point", [0x061B, 0x061D, 0x200D, 0x2010, 0x202F, 0x2065, 0x206A], ids=escape_of
+    "pattern",
+    [
+        "\\\u2603",
+        "\\\U0001f600",
+        "\\\n",
+        "\\\u202e",
+        "[\\\u2603]",
+        "[\u2603-\U0001f600-",
+        "[\U0001f600-\u2603]",
+        "[\u2603--]",
+        "\\p{\u2603}",
+        "\\P{\U0001f600\n}",
+        "[\\p{\u2603\u202e}]",
+        "\ud800",
+        "[\ud800]",
+        "\\\ud800",
+        "\\p{\ud800}",
+        "[\u2603",
+        "(\u2603",
+        "\u2603)",
+        "\u2603{2,1}",
+        "\u2603{" + "\u2603" * 20,
+    ],
+    ids=range(20),
 )
-def test_shows_a_code_point_beside_a_bidirectional_control_as_it_is(code_point: int) -> None:
-    c = chr(code_point)
-    e = refusal(f"{c}\\{c}")
-    assert e.description == f"'\\{c}' is not a valid I-Regexp escape"
-    assert str(e) == f'{e.description} (at position 1 in "{c}\\{c}")'
+def test_holds_nothing_of_a_pattern_whose_fault_is_the_secret(pattern: str) -> None:
+    error = refusal(pattern)
+    assert_holds_nothing_of(error)
 
 
-SMILE = "\U0001f600"
-LONG_PATTERNS = [
-    ("a" * 62 + "\\d", 62, "a" * 62 + "\\d"),
-    ("a" * 63 + "\\d", 63, "..." + "a" * 62 + "\\d"),
-    ("\\d" + "b" * 100, 0, "\\d" + "b" * 62 + "..."),
-    ("a" * 100 + "\\d" + "b" * 100, 100, "..." + "a" * 32 + "\\d" + "b" * 30 + "..."),
-    (SMILE * 100 + "\\d", 100, "..." + SMILE * 62 + "\\d"),
-    ("a" * 1_000_000 + "\\d", 1_000_000, "..." + "a" * 62 + "\\d"),
-]
-
-
-# A pattern longer than 64 code points is shown as 64 about the position, a cut end marked; the last
-# is longer than any max_length admits.
-@pytest.mark.parametrize(
-    ("pattern", "position", "shown"), LONG_PATTERNS, ids=range(len(LONG_PATTERNS))
-)
-def test_shows_a_long_pattern_about_the_position(pattern: str, position: int, shown: str) -> None:
-    e = refusal(pattern, matcher_of_any)
-    assert e.position == position
-    assert str(e) == f"'\\d' is not a valid I-Regexp escape (at position {position} in \"{shown}\")"
-    assert e.pattern == pattern
-
-
-def test_shows_the_end_of_a_long_pattern_refused_for_its_expansion() -> None:
-    e = refusal("x" * 70 + "a{200000}")
-    assert str(e) == (
-        "pattern expands to too many states to compile (at position 71 in"
-        ' "...' + "x" * 55 + 'a{200000}")'
+@pytest.mark.parametrize("options", [{}, {"max_length": 8_192}])
+def test_holds_nothing_of_a_pattern_refused_for_its_length(options: dict[str, Any]) -> None:
+    limit = options.get("max_length", 1_024)
+    with pytest.raises(IRegexConstraintError) as caught:
+        parse_iregex(SECRET * limit, **options)
+    assert caught.value.description == (
+        f"pattern is longer than the maximum length of {limit} in code points"
     )
+    assert str(caught.value) == caught.value.description
+    assert_holds_nothing_of(caught.value)
+    with pytest.raises(IRegexConstraintError) as shorter:
+        parse_iregex(SECRET, min_length=len(SECRET) + 1)
+    assert str(shorter.value) == (
+        f"pattern is shorter than the minimum length of {len(SECRET) + 1} in code points"
+    )
+    assert_holds_nothing_of(shorter.value)
 
 
 class _Odd(str):
@@ -166,8 +130,8 @@ class _Odd(str):
     def __repr__(self) -> str:
         return "<Odd>"
 
-    def translate(self, table: Any) -> str:
-        return "<translate>"
+    def __len__(self) -> int:
+        return 1
 
 
 @pytest.mark.parametrize("pattern", ["a(b", "\\d", "a" * 80 + "(", "[a-", "ok\n\\d"])
@@ -176,10 +140,7 @@ def test_a_str_subclass_is_read_as_the_str_it_is(pattern: str) -> None:
     odd = refusal(_Odd(pattern))
     assert str(odd) == str(plain)
     assert (odd.description, odd.position) == (plain.description, plain.position)
-    assert type(odd.pattern) is str
-    assert odd.pattern == pattern
     assert "Odd" not in str(odd)
-    assert "translate" not in str(odd)
 
 
 def test_a_pattern_that_is_a_str_subclass_is_held_as_a_str() -> None:
@@ -190,6 +151,9 @@ def test_a_pattern_that_is_a_str_subclass_is_held_as_a_str() -> None:
     assert regex.matches("ab")
     assert not regex.matches("ad")
     assert regex == parse_iregex("a(b|c)")
+    # Its own __len__ says 1, which is no length of the pattern.
+    with pytest.raises(IRegexConstraintError):
+        parse_iregex(_Odd("a" * 2_000))
 
 
 def _overridden() -> type[str]:
@@ -213,13 +177,10 @@ def _overridden() -> type[str]:
     return type("Overriding", (str,), members)
 
 
-def test_the_pattern_that_is_held_is_whole_and_a_plain_str_as_the_docs_say() -> None:
+def test_the_pattern_that_is_held_is_a_plain_str_as_the_docs_say() -> None:
     overriding = _overridden()
     assert type(parse_iregex(overriding("a(b|c)")).pattern) is str
-    with pytest.raises(IRegexSyntaxError) as syntax:
+    with pytest.raises(IRegexSyntaxError):
         parse_iregex(overriding("a(b"))
-    with pytest.raises(IRegexConstraintError) as constraint:
+    with pytest.raises(IRegexConstraintError):
         parse_iregex(overriding("a" * 2_000))
-    for held, pattern in ((syntax.value.pattern, "a(b"), (constraint.value.pattern, "a" * 2_000)):
-        assert type(held) is str
-        assert held == pattern

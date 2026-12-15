@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TypeAlias
 
-from ._errors import show_code_points
+from ltr8.unicode_units import code_point_name, escape
 
 REGEX_CATEGORIES: tuple[str, ...] = (
     "L",
@@ -115,10 +115,10 @@ def category_bit_of(ch: str, general_category: GeneralCategorySource) -> int:
         if bit is not None:
             return bit
         raise ValueError(
-            f"the general category source returned '{show_code_points(answer)}' for "
-            f"U+{ord(ch):04X}, which is not a two-letter general category other than Cs"
+            f"the general category source returned '{escape(answer)}' for "
+            f"{code_point_name(ord(ch))}, which is not a two-letter general category other than Cs"
         )
     raise TypeError(
         f"the general category source returned a value of type {type(answer).__name__} for "
-        f"U+{ord(ch):04X}, which is not a two-letter general category other than Cs"
+        f"{code_point_name(ord(ch))}, which is not a two-letter general category other than Cs"
     )

@@ -103,7 +103,7 @@ def test_random_patterns_match_the_language_of_their_tree(beside: str) -> None:
         pattern = random_pattern(rnd, 3) if beside == "" else f"({random_pattern(rnd, 3)}){beside}"
         tree = parse_tree(pattern)
         regex = parse_iregex(pattern)
-        program = compile_nfa(tree, pattern, unicodedata.category)
+        program = compile_nfa(tree, unicodedata.category)
         for text in inputs:
             expected = len(text) in ends(tree, text, {0})
             assert regex.matches(text) is expected, f'"{pattern}" on "{text}"'

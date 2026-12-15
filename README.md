@@ -24,7 +24,8 @@ alike, by RFC 9485 and the project's conformance suite. The other ports are the 
 ## Requirements
 
 - Python 3.11 or later.
-- No dependencies: the library imports nothing outside the standard library.
+- One dependency, of the ltr8 family: [ltr8-unicode-units](https://pypi.org/project/ltr8-unicode-units/),
+  which `pip` installs with it and which names a code point in a message.
 - Typed: the package carries `py.typed`, and its own types pass `mypy --strict`.
 
 ```
@@ -51,8 +52,8 @@ try:
     parse_iregex(r"\d{4}")
 except IRegexSyntaxError as error:
     error.position  # 0
-    print(error.description)  # '\d' is not a valid I-Regexp escape
-    print(error)  # '\d' is not a valid I-Regexp escape (at position 0 in "\d{4}")
+    print(error.description)  # invalid I-Regexp escape
+    print(error)  # invalid I-Regexp escape (at position 0)
 ```
 
 ## The public surface
@@ -65,8 +66,7 @@ except IRegexSyntaxError as error:
 | Test a whole string                     | `IRegex.matches(text)`                                                     |
 | Get the source back                     | `IRegex.pattern`                                                           |
 | Where and why a pattern was refused     | `IRegexSyntaxError.position`, `description`, `str(error)`                  |
-| The pattern refused, whole              | `IRegexSyntaxError.pattern`                                                |
-| Why a pattern's length was refused      | `IRegexConstraintError.constraint`, `description`, `str(error)`, `pattern` |
+| Why a pattern's length was refused      | `IRegexConstraintError.constraint`, `description`, `str(error)`            |
 | The type of a source of categories      | `GeneralCategorySource`, `Callable[[str], str]`                            |
 
 That is the whole of it, and of `__all__`: one function, the class it returns, two error classes and
@@ -96,12 +96,13 @@ What Python asks of a value besides:
 
 The limit is this library's, and not RFC 9485's, which gives a pattern no greatest length. It
 protects a program that takes patterns from elsewhere and sets no limit of its own. A length is the
-pattern's in UTF-8, in bytes, whatever the language of the port, so that every port refuses the same
-patterns: a character of ASCII is one, any other two to four, and a lone surrogate counts as three.
+pattern's in code points, whatever the language of the port, so that every port refuses the same
+patterns: a character is one, however many bytes of UTF-8 or units of UTF-16 it takes, and so is a
+lone surrogate.
 A caller who needs longer patterns says so where one is parsed:
 
 ```python
-skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 bytes of UTF-8
+skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 code points
 ```
 
 - `max_length` is from 1 to 8,192, and `min_length`, 0 by default, from 0 to the `max_length`. Any
@@ -116,7 +117,7 @@ skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 bytes of UTF-
       parse_iregex("a" * 1_025)
   except IRegexConstraintError as error:
       error.constraint  # 'MAX_LENGTH'
-      error.description  # 'pattern is longer than the maximum length of 1024 in UTF-8 bytes'
+      error.description  # 'pattern is longer than the maximum length of 1024 in code points'
   ```
 
 - **The length is judged first**, and then the grammar and the two fixed limits: on
@@ -294,35 +295,37 @@ An exception the function raises propagates from `matches` unchanged.
   `IRegexConstraintError`. `position` is the index, counted in code points from 0, of the first
   code point of the construct refused: the `\` of an escape, the `[` of a class, the `(` of a
   group, the first character of a class range, the quantifier of a piece. A construct cut short by
-  the end of the pattern is reported at its start. `description` is the reason alone; `str(error)`
-  adds the position and the pattern.
+  the end of the pattern is reported at its start. `description` is the reason alone, the kind of fault and no character of the pattern;
+  `str(error)` adds the position.
 - **`position` is an index into the pattern.** A `str` is a sequence of code points, so
-  `error.pattern[error.position]` is the first character of the construct refused, a supplementary
+  `pattern[error.position]` is the first character of the construct refused, a supplementary
   character before it counting as one:
 
   ```python
+  pattern = "\U0001f600\\d"
   try:
-      parse_iregex("\U0001f600\\d")
+      parse_iregex(pattern)
   except IRegexSyntaxError as error:
       error.position  # 1
-      error.pattern[error.position]  # '\\'
+      pattern[error.position]  # '\\'
   ```
 
-- **A refusal's message can be logged whatever the pattern.** `str(error)` shows a pattern longer
-  than 64 code points as the 64 around the position refused, each end cut off marked `...`, and
-  shows a control character (U+0000 to U+001F, U+007F to U+009F), U+2028, U+2029, a bidirectional
-  control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) or a lone surrogate as
-  `\uXXXX`, in the pattern and in the description alike, so a pattern cannot break, forge or
-  reorder a line of a log. A pattern refused for its length is shown the same way, from its start.
-  `pattern` is the pattern whole, as a plain `str`: an instance of a subclass of `str` is held as
-  the `str` it is:
+- **A refusal holds nothing of the pattern, so it can be logged whatever the pattern.** `str(error)`
+  is the description and the position, as in `invalid I-Regexp escape (at position 3)`, and a
+  refusal for a length is its description alone. No field, note or cause holds a character of the
+  pattern or a value made from it. The description is from a fixed set, each naming the kind of
+  fault. A caller that shows the pattern with the refusal quotes it itself, with
+  `ltr8.unicode_units.quote`:
 
   ```python
+  from ltr8.unicode_units import quote
+
+  pattern = "ok\n\\d"
   try:
-      parse_iregex("ok\n\\d")
+      parse_iregex(pattern)
   except IRegexSyntaxError as error:
-      print(error)  # '\d' is not a valid I-Regexp escape (at position 3 in "ok\u000A\d")
-      error.pattern  # 'ok\n\\d', its line feed included
+      print(error)  # invalid I-Regexp escape (at position 3)
+      print(quote(pattern))  # "ok\u000A\u005Cd"
   ```
 
 - **A pattern that expands too far is refused at parse.** A bounded quantifier is compiled by

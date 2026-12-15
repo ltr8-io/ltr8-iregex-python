@@ -135,11 +135,10 @@ def test_pickles_a_refusal_whole(protocol: int) -> None:
     error = refusal("ab\\d")
     restored = pickle.loads(pickle.dumps(error, protocol))
     assert type(restored) is IRegexSyntaxError
-    assert restored.description == "'\\d' is not a valid I-Regexp escape"
-    assert restored.pattern == "ab\\d"
+    assert restored.description == "invalid I-Regexp escape"
     assert restored.position == 2
     assert str(restored) == str(error)
-    assert str(restored) == "'\\d' is not a valid I-Regexp escape (at position 2 in \"ab\\d\")"
+    assert str(restored) == "invalid I-Regexp escape (at position 2)"
 
 
 @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
@@ -149,9 +148,8 @@ def test_pickles_a_refusal_of_a_length_whole(protocol: int) -> None:
     restored = pickle.loads(pickle.dumps(caught.value, protocol))
     assert type(restored) is IRegexConstraintError
     assert restored.constraint == "MAX_LENGTH"
-    assert restored.description == "pattern is longer than the maximum length of 2 in UTF-8 bytes"
-    assert restored.pattern == "a\nb"
-    assert str(restored) == f'{restored.description} (in "a\\u000Ab")'
+    assert restored.description == "pattern is longer than the maximum length of 2 in code points"
+    assert str(restored) == restored.description
 
 
 @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
@@ -177,12 +175,11 @@ def test_unpickles_a_refusal_by_constructing_it() -> None:
     error = refusal("ab\\d")
     reduced = error.__reduce__()
     assert isinstance(reduced, tuple)
-    assert reduced[:2] == (IRegexSyntaxError, ("'\\d' is not a valid I-Regexp escape", "ab\\d", 2))
+    assert reduced[:2] == (IRegexSyntaxError, ("invalid I-Regexp escape", 2))
 
 
-def test_constructs_a_refusal_from_a_description_a_pattern_and_a_position() -> None:
-    error = IRegexSyntaxError("not wanted", "a\nb", 1)
+def test_constructs_a_refusal_from_a_description_and_a_position() -> None:
+    error = IRegexSyntaxError("not wanted", 1)
     assert error.description == "not wanted"
-    assert error.pattern == "a\nb"
     assert error.position == 1
-    assert str(error) == 'not wanted (at position 1 in "a\\u000Ab")'
+    assert str(error) == "not wanted (at position 1)"

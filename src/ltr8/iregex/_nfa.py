@@ -71,12 +71,10 @@ def _any_char(ch: str) -> bool:
     return ch not in _LINE_ENDS
 
 
-def compile_nfa(
-    tree: RegexNode, pattern: str, general_category: GeneralCategorySource
-) -> NfaProgram:
+def compile_nfa(tree: RegexNode, general_category: GeneralCategorySource) -> NfaProgram:
     """
-    Compiles ``tree`` (parsed from ``pattern``, kept only for the error this raises) to a program
-    ending in a ``MATCH``, its ``\\p{..}`` judged by ``general_category``.
+    Compiles ``tree`` to a program ending in a ``MATCH``, its ``\\p{..}`` judged by
+    ``general_category``.
 
     Raises:
         IRegexSyntaxError: if the program would exceed ``MAX_INSTRUCTIONS``, at the position of
@@ -84,7 +82,7 @@ def compile_nfa(
     """
     size = size_of(tree) + 1
     if size > MAX_INSTRUCTIONS:
-        raise IRegexSyntaxError(_TOO_LARGE, pattern, _crossing(tree, MAX_INSTRUCTIONS - 1))
+        raise IRegexSyntaxError(_TOO_LARGE, _crossing(tree, MAX_INSTRUCTIONS - 1))
     builder = _Builder(size, general_category)
     builder.build(tree)
     builder.emit(MATCH, None)
