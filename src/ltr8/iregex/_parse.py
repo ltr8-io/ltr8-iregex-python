@@ -118,8 +118,6 @@ ClassMember: TypeAlias = Literal | ClassRange | CategoryEscape
 MAX_NESTING = 1000
 """The deepest nesting of groups admitted."""
 
-"""The code points of an unknown category's name that its description quotes."""
-
 # The characters RFC 9485's code-point ranges carve out. A surrogate is outside every range and is
 # tested apart, being a range of its own.
 _NOT_NORMAL = frozenset("()*+.?[\\]{|}")

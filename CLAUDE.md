@@ -3,9 +3,9 @@
 A Python library, `ltr8.iregex`: `src/ltr8/iregex/_parse.py` reads a pattern into a tree,
 `_nfa.py` compiles the tree, and `_pike.py` matches whole strings against the result without
 backtracking. Its one dependency is of the ltr8 family, ltr8-unicode-units, which names a code point
-in a message: a `str` is code points already, so the length is `len`, and this library holds no copy of
-what that one answers. Never delegate to `re`, not even for a helper scan: it is a
-laxer superset of I-Regexp and not ReDoS-safe.
+in a message: a `str` is code points already, so the length is `len`, and this library holds no copy
+of what that one answers. Never delegate to `re`, not even for a helper scan: it is a laxer superset
+of I-Regexp and not ReDoS-safe.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
 repository keeps no list of its own.

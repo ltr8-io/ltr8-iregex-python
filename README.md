@@ -24,8 +24,9 @@ alike, by RFC 9485 and the project's conformance suite. The other ports are the 
 ## Requirements
 
 - Python 3.11 or later.
-- One dependency, of the ltr8 family: [ltr8-unicode-units](https://pypi.org/project/ltr8-unicode-units/),
-  which `pip` installs with it and which names a code point in a message.
+- One dependency, of the ltr8 family:
+  [ltr8-unicode-units](https://pypi.org/project/ltr8-unicode-units/), which `pip` installs with it
+  and which names a code point in a message.
 - Typed: the package carries `py.typed`, and its own types pass `mypy --strict`.
 
 ```
@@ -295,8 +296,8 @@ An exception the function raises propagates from `matches` unchanged.
   `IRegexConstraintError`. `position` is the index, counted in code points from 0, of the first
   code point of the construct refused: the `\` of an escape, the `[` of a class, the `(` of a
   group, the first character of a class range, the quantifier of a piece. A construct cut short by
-  the end of the pattern is reported at its start. `description` is the reason alone, the kind of fault and no character of the pattern;
-  `str(error)` adds the position.
+  the end of the pattern is reported at its start. `description` is the reason alone, the kind of
+  fault and no character of the pattern; `str(error)` adds the position.
 - **`position` is an index into the pattern.** A `str` is a sequence of code points, so
   `pattern[error.position]` is the first character of the construct refused, a supplementary
   character before it counting as one:
