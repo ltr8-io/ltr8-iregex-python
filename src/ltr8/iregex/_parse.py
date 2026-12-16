@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import TypeAlias
 
 from ._category import is_regex_category
-from ._errors import IRegexSyntaxError
+from ._errors import IRegexLimitError, IRegexSyntaxError
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +117,8 @@ ClassMember: TypeAlias = Literal | ClassRange | CategoryEscape
 
 MAX_NESTING = 1000
 """The deepest nesting of groups admitted."""
+MAX_QUANTITY = 0x7FFF_FFFF
+"""The greatest count of a quantifier, the largest 32-bit signed integer, the project's."""
 
 # The characters RFC 9485's code-point ranges carve out. A surrogate is outside every range and is
 # tested apart, being a range of its own.
@@ -190,8 +192,10 @@ def parse_tree(pattern: str) -> RegexNode:
     (https://trustee.ietf.org/license-info).
 
     Raises:
-        IRegexSyntaxError: if ``pattern`` is not valid I-Regexp, or nests groups deeper than
-            ``MAX_NESTING``; ``position`` is a code-point index into ``pattern``.
+        IRegexSyntaxError: if ``pattern`` is not valid I-Regexp; ``position`` is a code-point index
+            into ``pattern``.
+        IRegexLimitError: if it nests groups deeper than ``MAX_NESTING``, or a quantifier's count
+            is past ``MAX_QUANTITY``.
     """
     return _Parser(pattern).i_regexp()
 
@@ -252,7 +256,9 @@ class _Parser:
                 level.pieces.append(self.piece(group))
             elif c == "(":
                 if len(open_levels) == MAX_NESTING:
-                    raise self.error("groups are nested too deeply")
+                    raise IRegexLimitError(
+                        "NESTING", MAX_NESTING, "groups are nested too deeply", self.pos
+                    )
                 open_levels.append(level)
                 level = _Level(self.pos)
                 self.pos += 1
@@ -448,7 +454,7 @@ class _Parser:
             # The ceiling is the largest 32-bit signed integer, the project's, so a quantity is
             # refused alike by every port; it also keeps a pattern of many digits from building a
             # large number.
-            if value > 0x7FFF_FFFF:
-                raise self.error("quantifier is too large", start)
+            if value > MAX_QUANTITY:
+                raise IRegexLimitError("QUANTITY", MAX_QUANTITY, "quantifier is too large", start)
             self.pos += 1
         return value

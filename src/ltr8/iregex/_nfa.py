@@ -22,7 +22,7 @@ from enum import IntEnum
 
 from ._category import GeneralCategorySource
 from ._code_point_set import CodePointTest, code_point_set_of
-from ._errors import IRegexSyntaxError
+from ._errors import IRegexLimitError
 from ._parse import (
     Alternation,
     AnyChar,
@@ -77,12 +77,14 @@ def compile_nfa(tree: RegexNode, general_category: GeneralCategorySource) -> Nfa
     ``general_category``.
 
     Raises:
-        IRegexSyntaxError: if the program would exceed ``MAX_INSTRUCTIONS``, at the position of
+        IRegexLimitError: if the program would exceed ``MAX_INSTRUCTIONS``, at the position of
             the construct that crosses the limit.
     """
     size = size_of(tree) + 1
     if size > MAX_INSTRUCTIONS:
-        raise IRegexSyntaxError(_TOO_LARGE, _crossing(tree, MAX_INSTRUCTIONS - 1))
+        raise IRegexLimitError(
+            "EXPANSION", MAX_INSTRUCTIONS, _TOO_LARGE, _crossing(tree, MAX_INSTRUCTIONS - 1)
+        )
     builder = _Builder(size, general_category)
     builder.build(tree)
     builder.emit(MATCH, None)

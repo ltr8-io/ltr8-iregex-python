@@ -9,7 +9,13 @@ from typing import Any, cast
 
 import pytest
 
-from ltr8.iregex import IRegexConstraintError, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import (
+    IRegexConstraintError,
+    IRegexLimitError,
+    IRegexParserError,
+    IRegexSyntaxError,
+    parse_iregex,
+)
 
 SMILE = "\U0001f600"
 
@@ -52,6 +58,7 @@ def test_counts_code_points_at_the_limit_one_under_and_one_over(
             description = f"pattern is longer than the maximum length of {limit} in code points"
             assert caught.value.description == description
             assert str(caught.value) == description
+            assert caught.value.bound == limit
         elif lone:
             with pytest.raises(IRegexSyntaxError):
                 parse_iregex(pattern, **options)
@@ -70,6 +77,7 @@ def test_counts_the_least_length_in_code_points(character: str) -> None:
             assert str(caught.value) == (
                 "pattern is shorter than the minimum length of 3 in code points"
             )
+            assert caught.value.bound == 3
         elif character == "\ud800":
             with pytest.raises(IRegexSyntaxError):
                 parse_iregex(pattern, min_length=3)
@@ -84,9 +92,11 @@ def test_counts_a_high_and_a_low_surrogate_as_two_code_points() -> None:
 
 
 def test_is_refused_by_an_error_beside_the_syntax_error() -> None:
-    # So that a caller tells a pattern the library declines from text that is no I-Regexp.
-    assert IRegexConstraintError.__bases__ == (ValueError,)
-    assert IRegexSyntaxError.__bases__ == (ValueError,)
+    # So that a caller tells a pattern the library declines from text that is no I-Regexp, and each
+    # from a limit, by the kind and with no message read. The three share one base.
+    assert IRegexParserError.__bases__ == (ValueError,)
+    for kind in (IRegexConstraintError, IRegexLimitError, IRegexSyntaxError):
+        assert kind.__bases__ == (IRegexParserError,)
 
 
 @pytest.mark.parametrize(

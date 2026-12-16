@@ -20,7 +20,13 @@ from typing import Any
 
 import pytest
 
-from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import (
+    IRegex,
+    IRegexConstraintError,
+    IRegexLimitError,
+    IRegexSyntaxError,
+    parse_iregex,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 SUITE = ROOT / ".suite"
@@ -416,6 +422,26 @@ def read_family(file: str) -> Family:
     return family
 
 
+@cache
+def limit_descriptions() -> frozenset[str]:
+    """
+    The refusals that the suite's README lists under ``## The limits``, named by their descriptions:
+    the first cell of each row of its table, between backquotes. A case refused for one passes only
+    if the refusal is an ``IRegexLimitError``, and no other does.
+    """
+    lines = (CASES / "README.md").read_text(encoding="utf-8").splitlines()
+    start = lines.index("## The limits")
+    names: set[str] = set()
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        found = re.match(r"\| `([^`]+)` \| `[a-z]+` \| ", line)
+        if found:
+            names.add(found.group(1))
+    assert names, "the README lists no limit"
+    return frozenset(names)
+
+
 def _compare(what: str, expected: object, actual: object) -> list[str]:
     if expected == actual and type(expected) is type(actual):
         return []
@@ -431,9 +457,21 @@ def judge(case: Case) -> list[str]:
             regex = parse_iregex(case.pattern, **case.options)
         else:
             regex = parse_iregex(case.pattern, source, **case.options)
+    except IRegexLimitError as error:
+        if not isinstance(case.outcome, Refusal):
+            return [f"refused for a limit, and the case does not: {str(error)!a}"]
+        if case.outcome.description not in limit_descriptions():
+            return [f"refused for a limit, and the README lists none of that description: {error}"]
+        return [
+            *_compare("description", case.outcome.description, error.description),
+            *_compare("position", case.outcome.position, error.position),
+            *_compare("message", case.outcome.message, str(error)),
+        ]
     except IRegexSyntaxError as error:
         if not isinstance(case.outcome, Refusal):
             return [f"refused as no I-Regexp, and the case does not: {str(error)!a}"]
+        if case.outcome.description in limit_descriptions():
+            return [f"refused as syntax, and the README lists it as a limit: {str(error)!a}"]
         return [
             *_compare("description", case.outcome.description, error.description),
             *_compare("position", case.outcome.position, error.position),

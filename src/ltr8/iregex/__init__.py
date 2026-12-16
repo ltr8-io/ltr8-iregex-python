@@ -16,11 +16,11 @@ points long, or up to 8,192 where ``max_length`` says so, and a longer one is re
 ``IRegexConstraintError``, before its grammar is judged. A bounded quantifier repeats its atom when
 compiled, so ``a{0,1000000}`` or the nested ``(a{1000}){1000}`` would compile to an enormous
 automaton; RFC 9485 allows an implementation to limit such quantifiers, and a pattern whose
-automaton would pass 200,000 instructions is refused. So is one whose groups nest more than 1,000
-deep. Neither parsing nor matching takes more of the call stack for a longer or more deeply nested
-pattern. Matching costs each character of the input at most one step through each instruction of
-the automaton, so a caller that takes both patterns and inputs from untrusted sources bounds the
-length of the input as well.
+automaton would pass 200,000 instructions is refused, as an ``IRegexLimitError``. So is one whose
+groups nest more than 1,000 deep, or whose quantifier's count is past 2^31 - 1. Neither parsing nor
+matching takes more of the call stack for a longer or more deeply nested pattern. Matching costs
+each character of the input at most one step through each instruction of the automaton, so a caller
+that takes both patterns and inputs from untrusted sources bounds the length of the input as well.
 
 **``\\p{...}`` and ``\\P{...}`` are judged by a source of general categories**, a function from a
 character to its two-letter General_Category. The engine carries no table of its own: where a
@@ -39,7 +39,13 @@ from functools import partial
 from typing import Any, NoReturn, Self, final
 
 from ._category import GeneralCategorySource
-from ._errors import IRegexConstraintError, IRegexSyntaxError
+from ._errors import (
+    IRegexConstraintError,
+    IRegexLimitError,
+    IRegexParserError,
+    IRegexSyntaxError,
+    Limit,
+)
 from ._nfa import compile_nfa
 from ._parse import parse_tree
 from ._pike import matcher_of
@@ -48,13 +54,18 @@ __all__ = [
     "GeneralCategorySource",
     "IRegex",
     "IRegexConstraintError",
+    "IRegexLimitError",
+    "IRegexParserError",
     "IRegexSyntaxError",
+    "Limit",
     "parse_iregex",
 ]
 
 # Shown, and pickled, by the name a caller imports it by.
 IRegexSyntaxError.__module__ = __name__
 IRegexConstraintError.__module__ = __name__
+IRegexLimitError.__module__ = __name__
+IRegexParserError.__module__ = __name__
 
 _DEFAULT_MAX_LENGTH = 1_024
 _GREATEST_MAX_LENGTH = 8_192
@@ -147,7 +158,7 @@ def parse_iregex(
     """
     Parses ``pattern`` as I-Regexp (RFC 9485 §3) and compiles it, returning an ``IRegex`` ready
     to match. Every refusal a pattern can meet is met here: an ``IRegex`` that was returned
-    matches without raising an ``IRegexSyntaxError``.
+    matches without raising an ``IRegexParserError``.
 
     ``general_category`` judges ``\\p{..}`` and ``\\P{..}``: a function from a one-character
     ``str`` to its two-letter General_Category alias, as ``unicodedata.category`` is, which
@@ -162,13 +173,15 @@ def parse_iregex(
     Raises:
         IRegexConstraintError: if ``pattern`` is shorter than ``min_length`` or longer than
             ``max_length``.
-        IRegexSyntaxError: if ``pattern`` is not valid I-Regexp, or passes the expansion or the
-            nesting limit; ``position`` is a code-point index into ``pattern``.
+        IRegexSyntaxError: if ``pattern`` is not valid I-Regexp; ``position`` is a code-point index
+            into ``pattern``.
+        IRegexLimitError: if ``pattern`` passes the expansion, the nesting or the quantity limit;
+            ``position`` is a code-point index into ``pattern``.
         TypeError: if ``pattern`` is not a ``str``, ``general_category`` is not callable, or
             ``min_length`` or ``max_length`` is not an ``int``.
         ValueError: if ``min_length`` is below 0, ``max_length`` is below 1 or above 8,192, or
             ``min_length`` is above ``max_length``, set or by default. The two errors of a refused
-            pattern are ``ValueError`` too.
+            pattern are ``ValueError`` too, as is their base, ``IRegexParserError``.
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be str, not {type(pattern).__name__}")
@@ -189,10 +202,10 @@ def parse_iregex(
     length = len(pattern)
     if length < min_length:
         description = f"pattern is shorter than the minimum length of {min_length} in code points"
-        raise IRegexConstraintError("MIN_LENGTH", description)
+        raise IRegexConstraintError("MIN_LENGTH", description, min_length)
     if length > max_length:
         description = f"pattern is longer than the maximum length of {max_length} in code points"
-        raise IRegexConstraintError("MAX_LENGTH", description)
+        raise IRegexConstraintError("MAX_LENGTH", description, max_length)
     matcher = matcher_of(compile_nfa(parse_tree(pattern), general_category))
     regex: IRegex = object.__new__(IRegex)
     regex._pattern = pattern

@@ -7,6 +7,13 @@ port; its patch is this port's own.
 
 What breaks:
 
+- **A limit is its own kind of refusal.** A pattern that expands to more than 200,000 instructions
+  (`'EXPANSION'`), nests groups more than 1,000 deep (`'NESTING'`), or has a quantifier whose count
+  is past 2^31 - 1 (`'QUANTITY'`) is refused with the new `IRegexLimitError`, with `limit`, `bound`,
+  `description` and `position`, and 1.0.0 refused it with an `IRegexSyntaxError`. A caller that
+  caught the syntax error for one of them catches `IRegexLimitError`, or the new base
+  `IRegexParserError`. A description and a position are as they were
+  ([ltr8-io/ltr8-iregex#38](https://github.com/ltr8-io/ltr8-iregex/issues/38)).
 - **A pattern longer than 1,024 code points is refused**, and 1.0.0 reads it. A higher limit
   reads it, up to 8,192: `parse_iregex(pattern, max_length=8_192)`. The refusal is the new
   `IRegexConstraintError`, a `ValueError` that is no `IRegexSyntaxError`. A pattern longer than
@@ -31,6 +38,14 @@ What breaks:
 
 What else changes:
 
+- Added: `IRegexParserError`, a `ValueError`, the base of every refusal of a pattern, named after
+  the parser that raises it. It is an `IRegexSyntaxError`, an `IRegexConstraintError` or an
+  `IRegexLimitError`, and no other; a later version may add a kind, so a caller keeps a default
+  arm. `Limit` is the type of a limit's name.
+- Added: an `IRegexConstraintError` carries `bound`, the figure the length was held to, the
+  `min_length` or the `max_length`, an `int`. Its constructor takes it as a third argument.
+- Changed: the conformance suite is pinned to hub commit `805fe1c`. The reader maps the hub README's
+  list of limits onto `IRegexLimitError`.
 - Changed: the message of a category source's bad answer escapes the answer by the units library's
   set (`ltr8.unicode_units.escape`), where it was escaped by this library's own list, and names the
   code point by `code_point_name`.
