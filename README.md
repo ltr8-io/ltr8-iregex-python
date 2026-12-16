@@ -387,10 +387,11 @@ run the script. The sdist carries the tests, `SUITE_PIN` and the script, and not
 ## Issues and contributions
 
 This library is the Python port of the ltr8-iregex project, whose hub is
-[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
-alike, and the same version number means the same behaviour in each. Alike is defined by the
-project's conformance suite, kept at the hub: this library passes every case of it, at the hub
-commit its file `SUITE_PIN` names. The project's documentation is published at https://ltr8.io.
+[ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches alike.
+Every port at the same `MAJOR.MINOR` has the same surface and gives the same answers; the patch is
+each port's own. Alike is defined by the project's conformance suite, kept at the hub: this library
+passes every case of it, at the hub commit its file `SUITE_PIN` names. The project's documentation
+is published at https://ltr8.io.
 
 A problem with this library is reported at the hub's
 [issues](https://github.com/ltr8-io/ltr8-iregex/issues). Pull requests are not accepted here: the

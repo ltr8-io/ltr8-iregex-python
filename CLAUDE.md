@@ -39,9 +39,12 @@ Of the project's rules, three bear on every change here:
   what a registry shows of it changes with the next release.
   Issues are off in this repository, and third parties cannot open pull requests here
   (`CONTRIBUTING.md`): a change is made in every port at once.
-- **The version is the project's.** The same number means the same behaviour in every port, and a
-  release here is part of a release of every port, cut together on the owner's word. A prerelease
-  is this port's own, and claims no alignment.
+- **The ports agree on `MAJOR.MINOR`, and the patch is this port's own.** A minor or major
+  version is released in every port together, on the owner's word, and this port with nothing to
+  change still releases the number. A patch is this port's alone: a fix to a defect against the
+  suite, to the cost or to the build, or packaging Python alone needs. It changes no surface and
+  no answer the suite asks for, and moves no other port's number. A prerelease is this port's own
+  and claims no alignment.
 
 The library was first written beside the Java library, at its `v1.0.0-4-ga773d6a`, and the
 TypeScript library, at its `v1.0.1-rc.0-2-g2fb6944`, and its tests were first drawn from theirs.
@@ -150,8 +153,9 @@ them. Nothing else waits, and the word for one of these is not the word for the 
 A release goes to PyPI, and once published a version is permanent: PyPI never takes a file name
 twice, not even after the file or the project is deleted, and the sdist's and the wheel's names are
 the version's, so a version published cannot be published anew. The tag waits for the owner's word
-for that version, and the publishing is the owner's own act. The version released is the
-project's, set at the hub, and every port releases it together (the hub's `docs/releasing.md`); a
+for that version, and the publishing is the owner's own act. The ports agree on
+`MAJOR.MINOR`, set at the hub, and the patch is this port's own (the hub's `docs/releasing.md`): a
+minor or major version is released in every port together, and a patch in this port alone. A
 prerelease is this port's own. No PyPI token is stored anywhere: `.github/workflows/release.yml` is
 the project's trusted publisher on PyPI, through the `pypi` environment.
 
