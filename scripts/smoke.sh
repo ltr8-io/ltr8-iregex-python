@@ -64,7 +64,10 @@ expected = [
     "GeneralCategorySource",
     "IRegex",
     "IRegexConstraintError",
+    "IRegexLimitError",
+    "IRegexParserError",
     "IRegexSyntaxError",
+    "Limit",
     "parse_iregex",
 ]
 if ltr8.iregex.__all__ != expected:
