@@ -299,11 +299,12 @@ An exception the function raises propagates from `matches` unchanged.
 - **Parse once, match many.** `parse_iregex` validates the pattern and compiles it to an automaton
   that every `matches` reuses. An `IRegex` holds nothing a match changes, so it may be shared
   between threads, and a source of categories may itself match.
-- **Errors come only from `parse_iregex`.** `matches` raises no `IRegexParserError`. `position` is the index, counted in code points from 0,
-  of the first code point of the construct refused: the `\` of an escape, the `[` of a class, the
-  `(` of a group, the first character of a class range, the quantifier of a piece. A construct cut
-  short by the end of the pattern is reported at its start. `description` is the reason alone, the kind of
-  fault and no character of the pattern; `str(error)` adds the position.
+- **Errors come only from `parse_iregex`.** `matches` raises no `IRegexParserError`. `position` is
+  the index, counted in code points from 0, of the first code point of the construct refused: the
+  `\` of an escape, the `[` of a class, the `(` of a group, the first character of a class range,
+  the quantifier of a piece. A construct cut short by the end of the pattern is reported at its
+  start. `description` is the reason alone, the kind of fault and no character of the pattern;
+  `str(error)` adds the position.
 - **`position` is an index into the pattern.** A `str` is a sequence of code points, so
   `pattern[error.position]` is the first character of the construct refused, a supplementary
   character before it counting as one:

@@ -196,9 +196,9 @@ at the upload: PyPI refuses to exchange the job's token, answering `invalid-publ
   `src/ltr8/iregex/` but `__init__.py` is private, its name prefixed `_`.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no
   "no longer". An edit deletes the comments it makes untrue.
-- The public surface (`parse_iregex`, `IRegex`, `IRegexSyntaxError`, `IRegexConstraintError`,
-  `GeneralCategorySource`) is the one place a docstring says what: what a caller may pass and what
-  comes back.
+- The public surface (`parse_iregex`, `IRegex`, `IRegexParserError`, `IRegexSyntaxError`,
+  `IRegexConstraintError`, `IRegexLimitError`, `Limit`, `GeneralCategorySource`) is the one place a
+  docstring says what: what a caller may pass and what comes back.
 - A behaviour is pinned by a test that asserts results exactly, and a fix's test is shown to fail
   without the fix.
 - No literal control, BOM, NEL, LS or PS character and no lone surrogate in source or tests:
@@ -230,22 +230,23 @@ Each is easy to break silently; the test that holds it is named.
   `str` but not one of the 29 two-letter categories a scalar value can have is a `ValueError` from
   `matches`, and one that is no `str` a `TypeError` (`test_category_source.py`).
 - The syntax tree and the category vocabulary are not published: `__all__` is exactly
-  `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexSyntaxError` and
-  `parse_iregex`; an `IRegex` has exactly the public members `pattern` and `matches`, no
-  `__dict__`, cannot be constructed but by `parse_iregex`, and cannot be subclassed
-  (`test_surface.py`). Its equality and hash, its `repr` when no source is passed, its pickling and
-  copying, and the `TypeError` for an argument of the wrong type, are held by
-  `test_python_contract.py`.
+  `GeneralCategorySource`, `IRegex`, `IRegexConstraintError`, `IRegexLimitError`,
+  `IRegexParserError`, `IRegexSyntaxError`, `Limit` and `parse_iregex`; an `IRegex` has exactly the
+  public members `pattern` and `matches`, no `__dict__`, cannot be constructed but by
+  `parse_iregex`, and cannot be subclassed (`test_surface.py`). Its equality and hash, its `repr`
+  when no source is passed, its pickling and copying, and the `TypeError` for an argument of the
+  wrong type, are held by `test_python_contract.py`.
 - `parse_iregex` judges the pattern's length first, in code points, a lone surrogate one: 1,024 by
   default and 8,192 at most, by the `str`'s own `len` (`test_pattern_length.py`, and the suite's
   `lengths` family). A test that needs a pattern longer than any
   `max_length` admits uses `helpers.matcher_of_any`.
-- `IRegexConstraintError` has no position (`test_surface.py`), and neither it nor
-  `IRegexSyntaxError` is a subclass of the other (`test_pattern_length.py`).
+- `IRegexConstraintError` has no position (`test_surface.py`), and none of `IRegexSyntaxError`,
+  `IRegexConstraintError` and `IRegexLimitError` is a subclass of another; each is a subclass of
+  `IRegexParserError` (`test_pattern_length.py`).
 - A pickle of an `IRegex` is read again whatever lengths it was parsed under. One of at most 1,024
   is the pickle 1.0.0 makes, to the byte, so that either version reads the other's
   (`test_python_contract.py`).
-- `parse_iregex` judges the expansion limit and compiles; `matches` raises neither of the parse's
+- `parse_iregex` judges the expansion limit and compiles; `matches` raises none of the parse's
   errors. `size_of` and the builder count alike, which `compile_nfa` checks on every pattern
   (`test_expansion_limit.py`).
 - The builder walks each node once and makes a later copy of an atom by moving the first copy's
@@ -307,8 +308,8 @@ list at the hub, `docs/differences.md`, which says of each whether it changes an
   one is matched by thread lists. The thresholds are the same in every port.
 - A source's bad answer is a `ValueError` for a `str` that is no two-letter category and a
   `TypeError` for an answer that is no `str`, Python's line between a wrong value and a wrong type.
-- `IRegexSyntaxError` and `IRegexConstraintError` are each a `ValueError`: a pattern is a `str` the
-  function refuses.
+- `IRegexParserError` is a `ValueError`, and `IRegexSyntaxError`, `IRegexConstraintError` and
+  `IRegexLimitError` are each an `IRegexParserError`: a pattern is a `str` the function refuses.
 - The options are keyword arguments of `parse_iregex`, and there is no parser object.
 - An `IRegex` is equal to another, and hashes alike, when both were parsed from the same pattern
   with the same source, as `__eq__` and `__hash__`. Its `__repr__` is `parse_iregex` called with
