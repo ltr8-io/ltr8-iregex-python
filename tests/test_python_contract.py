@@ -12,7 +12,14 @@ from typing import Any, cast
 
 import pytest
 
-from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import (
+    IRegex,
+    IRegexConstraintError,
+    IRegexLimitError,
+    IRegexParserError,
+    IRegexSyntaxError,
+    parse_iregex,
+)
 from tests.helpers import refusal
 
 
@@ -149,13 +156,44 @@ def test_pickles_a_refusal_of_a_length_whole(protocol: int) -> None:
     assert type(restored) is IRegexConstraintError
     assert restored.constraint == "MAX_LENGTH"
     assert restored.description == "pattern is longer than the maximum length of 2 in code points"
+    assert restored.bound == 2
     assert str(restored) == restored.description
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_pickles_a_refusal_of_a_limit_whole(protocol: int) -> None:
+    with pytest.raises(IRegexLimitError) as caught:
+        parse_iregex("ab{2147483648}")
+    restored = pickle.loads(pickle.dumps(caught.value, protocol))
+    assert type(restored) is IRegexLimitError
+    assert (restored.limit, restored.bound, restored.position) == ("QUANTITY", 2**31 - 1, 2)
+    assert restored.description == "quantifier is too large"
+    assert str(restored) == "quantifier is too large (at position 2)"
+    assert restored.args == caught.value.args
+
+
+@pytest.mark.parametrize(
+    ("pattern", "limit", "bound", "position"),
+    [
+        ("a{200000}", "EXPANSION", 200_000, 1),
+        ("(" * 1_001, "NESTING", 1_000, 1_000),
+        ("a{2147483648}", "QUANTITY", 2**31 - 1, 1),
+    ],
+)
+def test_a_limit_names_itself_its_figure_and_its_place(
+    pattern: str, limit: str, bound: int, position: int
+) -> None:
+    with pytest.raises(IRegexLimitError) as caught:
+        parse_iregex(pattern)
+    error = caught.value
+    assert (error.limit, error.bound, error.position) == (limit, bound, position)
+    assert type(error) is IRegexLimitError
 
 
 @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
 @pytest.mark.parametrize("pattern", [")", "a" * 1_025], ids=["syntax", "constraint"])
 def test_keeps_what_a_caller_added_to_a_refusal(pattern: str, protocol: int) -> None:
-    with pytest.raises((IRegexSyntaxError, IRegexConstraintError)) as caught:
+    with pytest.raises(IRegexParserError) as caught:
         parse_iregex(pattern)
     error: Any = caught.value
     error.add_note("in the third rule")

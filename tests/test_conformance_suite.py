@@ -72,6 +72,36 @@ def _passes(case: suite_reader.Case) -> bool:
     return tally.passed == 1
 
 
+def test_a_limit_is_a_limit_error_and_nothing_else_is() -> None:
+    # The README's list of limits decides: a case refused for one passes only as an
+    # IRegexLimitError, and a syntax error that the list names, or that it does not, fails.
+    suite_reader.require_suite()
+    listed = suite_reader.limit_descriptions()
+    assert len(listed) == 3
+    found: dict[str, suite_reader.Case] = {}
+    plain: suite_reader.Case | None = None
+    for file in suite_reader.family_files():
+        for case in suite_reader.read_family(file).cases:
+            if isinstance(case.outcome, Refusal):
+                if case.outcome.description in listed:
+                    found.setdefault(case.outcome.description, case)
+                elif plain is None:
+                    plain = case
+    assert set(found) == listed
+    assert plain is not None
+    assert isinstance(plain.outcome, Refusal)
+    for limit in found.values():
+        assert isinstance(limit.outcome, Refusal)
+        assert _passes(limit)
+        # The limit's description given to a syntax refusal, and a syntax description to a limit.
+        assert not _passes(
+            replace(plain, outcome=replace(plain.outcome, description=limit.outcome.description))
+        )
+        assert not _passes(
+            replace(limit, outcome=replace(limit.outcome, description=plain.outcome.description))
+        )
+
+
 def test_a_planted_wrong_answer_fails() -> None:
     # A reader that finds no difference passes every case, and no count of them shows it.
     suite_reader.require_suite()

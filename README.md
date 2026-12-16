@@ -61,22 +61,26 @@ except IRegexSyntaxError as error:
 
 | Task                                    | Name and member                                                            |
 | --------------------------------------- | -------------------------------------------------------------------------- |
-| Parse a pattern                         | `parse_iregex(pattern)`, raising `IRegexSyntaxError`                       |
+| Parse a pattern                         | `parse_iregex(pattern)`, raising an `IRegexParserError`                    |
 | Parse, judging `\p{..}` by your data    | `parse_iregex(pattern, general_category)`                                  |
 | Parse with a least or a greatest length | `parse_iregex(pattern, min_length=…, max_length=…)`                        |
 | Test a whole string                     | `IRegex.matches(text)`                                                     |
 | Get the source back                     | `IRegex.pattern`                                                           |
 | Where and why a pattern was refused     | `IRegexSyntaxError.position`, `description`, `str(error)`                  |
-| Why a pattern's length was refused      | `IRegexConstraintError.constraint`, `description`, `str(error)`            |
+| Why a pattern's length was refused      | `IRegexConstraintError.constraint`, `bound`, `description`, `str(error)`   |
+| Which limit a pattern passed            | `IRegexLimitError.limit`, `bound`, `position`, `description`, `str(error)` |
 | The type of a source of categories      | `GeneralCategorySource`, `Callable[[str], str]`                            |
 
-That is the whole of it, and of `__all__`: one function, the class it returns, two error classes and
-one type. The syntax tree and the compiled automaton are not published; a module whose name begins
-with `_` is the library's own.
+That is the whole of it, and of `__all__`: one function, the class it returns, four error classes
+and two types. The syntax tree and the compiled automaton are not published; a module whose name
+begins with `_` is the library's own.
 
 What Python asks of a value besides:
 
-- `IRegexSyntaxError` and `IRegexConstraintError` are each a `ValueError`.
+- `IRegexParserError` is a `ValueError`, and the base of every refusal of a pattern. It is an
+  `IRegexSyntaxError`, an `IRegexConstraintError` or an `IRegexLimitError`, and no other, so a
+  caller catches the base or tells the kinds apart. A later version may add a kind, so a caller
+  keeps a default arm.
 - An `IRegex` is immutable and hashable, and is equal to another parsed from the same pattern with
   the same source of categories (for a function, the same function), so a parsed pattern serves as
   a dictionary key. Its `repr` is `parse_iregex` called with the pattern alone,
@@ -111,7 +115,8 @@ skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 code points
 - **A pattern of a refused length is not malformed**, so its refusal is another error.
   `IRegexConstraintError` names the option that refused it, `'MIN_LENGTH'` or `'MAX_LENGTH'`, and
   has no position. A minor version may add a constraint; a caller that matches every constraint
-  keeps a default arm. Neither it nor `IRegexSyntaxError` is a subclass of the other:
+  keeps a default arm. Its `bound` is the figure the length was held to, the `min_length` or the
+  `max_length`. Neither it nor `IRegexSyntaxError` is a subclass of the other:
 
   ```python
   try:
@@ -121,9 +126,11 @@ skus = parse_iregex(long_pattern, max_length=4_096)  # up to 4,096 code points
       error.description  # 'pattern is longer than the maximum length of 1024 in code points'
   ```
 
-- **The length is judged first**, and then the grammar and the two fixed limits: on
-  [how far a pattern expands and how deeply it nests](#rules-a-newcomer-meets). No option raises
-  those.
+- **The length is judged first**, and then the grammar and the three fixed limits: on
+  [how far a pattern expands, how deeply it nests](#rules-a-newcomer-meets) and how large a
+  quantifier's count is. No option raises those, and a pattern past one is an `IRegexLimitError`,
+  which is no syntax error: its receiver is to use another reader. `limit` is `'EXPANSION'`,
+  `'NESTING'` or `'QUANTITY'`, and `bound` its figure, 200,000, 1,000 or 2,147,483,647.
 - **A pattern past 8,192 is not read by this library**, and no value lifts the limit. It takes a
   parser of one's own.
 - An input to `matches` has no limit.
@@ -292,12 +299,12 @@ An exception the function raises propagates from `matches` unchanged.
 - **Parse once, match many.** `parse_iregex` validates the pattern and compiles it to an automaton
   that every `matches` reuses. An `IRegex` holds nothing a match changes, so it may be shared
   between threads, and a source of categories may itself match.
-- **Errors come only from `parse_iregex`.** `matches` raises neither `IRegexSyntaxError` nor
-  `IRegexConstraintError`. `position` is the index, counted in code points from 0, of the first
-  code point of the construct refused: the `\` of an escape, the `[` of a class, the `(` of a
-  group, the first character of a class range, the quantifier of a piece. A construct cut short by
-  the end of the pattern is reported at its start. `description` is the reason alone, the kind of
-  fault and no character of the pattern; `str(error)` adds the position.
+- **Errors come only from `parse_iregex`.** `matches` raises no `IRegexParserError`. `position` is
+  the index, counted in code points from 0, of the first code point of the construct refused: the
+  `\` of an escape, the `[` of a class, the `(` of a group, the first character of a class range,
+  the quantifier of a piece. A construct cut short by the end of the pattern is reported at its
+  start. `description` is the reason alone, the kind of fault and no character of the pattern;
+  `str(error)` adds the position.
 - **`position` is an index into the pattern.** A `str` is a sequence of code points, so
   `pattern[error.position]` is the first character of the construct refused, a supplementary
   character before it counting as one:
@@ -333,13 +340,15 @@ An exception the function raises propagates from `matches` unchanged.
   repeating its atom, and the automaton may hold at most 200,000 instructions, the final accepting
   one included; RFC 9485 allows an implementation to limit bounded quantifiers. A character, `.`, a
   class or a category escape is one instruction, so `a{199999}` is the longest run of one
-  character, and `a{200000}`, `a{0,1000000}` and `(a{1000}){1000}` are refused ("pattern expands to
-  too many states to compile") at the quantifier whose repetition crosses the limit. The limit is
-  fixed. A quantity above 2,147,483,647 is refused too.
+  character, and `a{200000}`, `a{0,1000000}` and `(a{1000}){1000}` are refused, as the limit
+  `'EXPANSION'` ("pattern expands to too many states to compile"), at the quantifier whose
+  repetition crosses the limit. The limit is fixed. A quantity above 2,147,483,647 is refused too,
+  as the limit `'QUANTITY'` ("quantifier is too large").
 - **A pattern that nests too deeply is refused at parse.** Groups nest at most 1,000 deep; a deeper
-  pattern is refused ("groups are nested too deeply") at the `(` that passes the limit. The limit
-  is fixed. Neither `parse_iregex` nor `matches` takes more of the call stack for a longer or more
-  deeply nested pattern, so neither meets the interpreter's recursion limit.
+  pattern is refused, as the limit `'NESTING'` ("groups are nested too deeply"), at the `(` that
+  passes the limit. The limit is fixed. Neither `parse_iregex` nor `matches` takes more of the call
+  stack for a longer or more deeply nested pattern, so neither meets the interpreter's recursion
+  limit.
 - **Matching is linear in the input, at a cost per character the expansion limit bounds.** There is
   no backtracking, so no pattern makes matching worse than linear, but each character of the input
   may take a step through every instruction of the automaton, up to 200,000 of them: measured on

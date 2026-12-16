@@ -5,7 +5,7 @@ from types import FrameType
 
 import pytest
 
-from ltr8.iregex import IRegex, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import IRegex, IRegexLimitError, IRegexSyntaxError, parse_iregex
 from ltr8.iregex._nfa import compile_nfa
 from ltr8.iregex._parse import parse_tree
 from ltr8.iregex._pike import matcher_of
@@ -26,11 +26,13 @@ def matcher_of_any(pattern: str) -> Callable[[str], bool]:
     return matcher_of(compile_nfa(parse_tree(pattern), unicodedata.category))
 
 
-def refusal(pattern: str, read: Callable[[str], object] = parse_iregex) -> IRegexSyntaxError:
-    """The syntax error `read` makes of `pattern`; fails where it makes none."""
+def refusal(
+    pattern: str, read: Callable[[str], object] = parse_iregex
+) -> IRegexSyntaxError | IRegexLimitError:
+    """The syntax error or the limit error `read` makes of `pattern`; fails where it makes none."""
     try:
         read(pattern)
-    except IRegexSyntaxError as error:
+    except (IRegexSyntaxError, IRegexLimitError) as error:
         return error
     pytest.fail(f"expected {pattern[:80]!r} to be refused")
 

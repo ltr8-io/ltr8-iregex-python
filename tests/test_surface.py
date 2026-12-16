@@ -11,7 +11,13 @@ import pytest
 
 import ltr8
 import ltr8.iregex as library
-from ltr8.iregex import IRegex, IRegexConstraintError, IRegexSyntaxError, parse_iregex
+from ltr8.iregex import (
+    IRegex,
+    IRegexConstraintError,
+    IRegexLimitError,
+    IRegexSyntaxError,
+    parse_iregex,
+)
 
 
 def test_is_parse_iregex_its_errors_its_result_and_the_type_of_a_source() -> None:
@@ -19,7 +25,10 @@ def test_is_parse_iregex_its_errors_its_result_and_the_type_of_a_source() -> Non
         "GeneralCategorySource",
         "IRegex",
         "IRegexConstraintError",
+        "IRegexLimitError",
+        "IRegexParserError",
         "IRegexSyntaxError",
+        "Limit",
         "parse_iregex",
     ]
 
@@ -81,7 +90,12 @@ def test_gives_the_error_of_a_length_no_position() -> None:
         parse_iregex("(", min_length=2)
     plain = {name for name in dir(ValueError("x")) if not name.startswith("_")}
     own = {name for name in dir(caught.value) if not name.startswith("_")} - plain
-    assert own == {"constraint", "description"}
+    assert own == {"bound", "constraint", "description"}
+
+    with pytest.raises(IRegexLimitError) as limited:
+        parse_iregex("a{2147483648}")
+    own = {name for name in dir(limited.value) if not name.startswith("_")} - plain
+    assert own == {"bound", "description", "limit", "position"}
 
 
 def test_is_published_in_a_namespace_package() -> None:
