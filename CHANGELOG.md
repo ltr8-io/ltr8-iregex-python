@@ -44,7 +44,7 @@ What else changes:
   arm. `Limit` is the type of a limit's name.
 - Added: an `IRegexConstraintError` carries `bound`, the figure the length was held to, the
   `min_length` or the `max_length`, an `int`. Its constructor takes it as a third argument.
-- Changed: the conformance suite is pinned to hub commit `805fe1c`. The reader maps the hub README's
+- Changed: the conformance suite is pinned to hub commit `13bdee3`, tagged `v1.1.0`. The reader maps the hub README's
   list of limits onto `IRegexLimitError`.
 - Changed: the message of a category source's bad answer escapes the answer by the units library's
   set (`ltr8.unicode_units.escape`), where it was escaped by this library's own list, and names the
