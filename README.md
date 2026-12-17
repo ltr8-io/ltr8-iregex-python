@@ -435,4 +435,5 @@ RFC's own terms:
 > Section 4.c of the IETF Trust's Legal Provisions Relating to IETF Documents
 > (https://trustee.ietf.org/license-info).
 
-[NOTICE](https://github.com/ltr8-io/ltr8-iregex-python/blob/main/NOTICE) holds that notice, and the published package carries it and the licence.
+[NOTICE](https://github.com/ltr8-io/ltr8-iregex-python/blob/main/NOTICE) holds that notice,
+and the published package carries it and the licence.
