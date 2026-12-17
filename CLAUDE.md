@@ -14,9 +14,11 @@ This repository is the Python port of the ltr8-iregex project, one library in se
 managed from its hub, `../ltr8-iregex`
 ([ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex)), whose `CLAUDE.md` describes the
 flow across repositories. The Java library
-[ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
-[ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) are the other ports,
-and every port refuses and matches alike. The hub holds what every port shares:
+[ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java), the TypeScript library
+[ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript), the Go library
+[ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) and the Rust library
+[ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) are the other ports, and every port
+refuses and matches alike. The hub holds what every port shares:
 
 - the issues, for every port: this repository takes none;
 - `conformance/` — the project's conformance suite, `conformance/cases/`, which the tests here read
@@ -179,13 +181,10 @@ the project's trusted publisher on PyPI, through the `pypi` environment.
 
 The trusted publisher is in the project's Publishing settings on PyPI: GitHub, owner `ltr8-io`,
 repository `ltr8-iregex-python`, workflow `release.yml`, environment `pypi`. It is made again there
-from those four. Before the project's first upload it is a *pending* publisher, on the Publishing
-page of the owner's account (https://pypi.org/manage/account/publishing/); the first upload through
-it creates the project and makes it the project's own publisher. A pending publisher reserves no
-name: another account registering `ltr8-iregex` first voids it. A workflow with no matching
+from those four. It has been the project's own since 1.0.0. A workflow with no matching
 publisher, a renamed repository, workflow file or environment among them, builds as usual and fails
-at the upload: PyPI refuses to exchange the job's token, answering `invalid-publisher` or
-`invalid-pending-publisher`, and nothing is published.
+at the upload: PyPI refuses to exchange the job's token, answering `invalid-publisher`, and nothing
+is published.
 
 ## Conventions
 

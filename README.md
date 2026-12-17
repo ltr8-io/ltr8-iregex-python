@@ -18,8 +18,10 @@ does not search within a string, capture groups or replace text.
 It is the Python port of the ltr8-iregex project, whose hub is
 [ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex). Every port refuses and matches
 alike, by RFC 9485 and the project's conformance suite. The other ports are the Java library
-[ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
-[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript).
+[ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-java), the TypeScript library
+[@ltr8/iregex](https://github.com/ltr8-io/ltr8-iregex-typescript), the Go library
+[ltr8.io/iregex](https://github.com/ltr8-io/ltr8-iregex-go) and the Rust library
+[ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex-rust).
 
 ## Requirements
 
@@ -419,7 +421,7 @@ is useful without it.
 
 Copyright (c) 2026, [Litterat Pty Ltd](https://litterat.io).
 
-Apache License 2.0; see [LICENSE](LICENSE).
+Apache License 2.0; see [LICENSE](https://github.com/ltr8-io/ltr8-iregex-python/blob/main/LICENSE).
 
 The grammar is [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)'s, and the docstrings of
 `src/ltr8/iregex/_parse.py` quote ABNF productions from its section 3. Those productions carry the
@@ -433,4 +435,5 @@ RFC's own terms:
 > Section 4.c of the IETF Trust's Legal Provisions Relating to IETF Documents
 > (https://trustee.ietf.org/license-info).
 
-[NOTICE](NOTICE) holds that notice, and the published package carries it and the licence.
+[NOTICE](https://github.com/ltr8-io/ltr8-iregex-python/blob/main/NOTICE) holds that notice,
+and the published package carries it and the licence.
