@@ -14,9 +14,11 @@ This repository is the Python port of the ltr8-iregex project, one library in se
 managed from its hub, `../ltr8-iregex`
 ([ltr8-io/ltr8-iregex](https://github.com/ltr8-io/ltr8-iregex)), whose `CLAUDE.md` describes the
 flow across repositories. The Java library
-[ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java) and the TypeScript library
-[ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript) are the other ports,
-and every port refuses and matches alike. The hub holds what every port shares:
+[ltr8-iregex-java](https://github.com/ltr8-io/ltr8-iregex-java), the TypeScript library
+[ltr8-iregex-typescript](https://github.com/ltr8-io/ltr8-iregex-typescript), the Go library
+[ltr8-iregex-go](https://github.com/ltr8-io/ltr8-iregex-go) and the Rust library
+[ltr8-iregex-rust](https://github.com/ltr8-io/ltr8-iregex-rust) are the other ports, and every port
+refuses and matches alike. The hub holds what every port shares:
 
 - the issues, for every port: this repository takes none;
 - `conformance/` — the project's conformance suite, `conformance/cases/`, which the tests here read

@@ -3,7 +3,7 @@
 What each version of `ltr8-iregex` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
-## Unreleased
+## 1.1.0 - 2026-12-17
 
 What breaks:
 
@@ -44,8 +44,8 @@ What else changes:
   arm. `Limit` is the type of a limit's name.
 - Added: an `IRegexConstraintError` carries `bound`, the figure the length was held to, the
   `min_length` or the `max_length`, an `int`. Its constructor takes it as a third argument.
-- Changed: the conformance suite is pinned to hub commit `13bdee3`, tagged `v1.1.0`. The reader maps the hub README's
-  list of limits onto `IRegexLimitError`.
+- Changed: the conformance suite is pinned to hub commit `13bdee3`, tagged `v1.1.0`. The reader
+  maps the hub README's list of limits onto `IRegexLimitError`.
 - Changed: the message of a category source's bad answer escapes the answer by the units library's
   set (`ltr8.unicode_units.escape`), where it was escaped by this library's own list, and names the
   code point by `code_point_name`.
@@ -54,8 +54,10 @@ What else changes:
   surrogate one, as every limit of the ltr8 libraries does
   ([#31](https://github.com/ltr8-io/ltr8-iregex/issues/31)).
 - Added: `parse_iregex` takes the least and the greatest length of a pattern, `min_length` and
-  `max_length`, by keyword. A pickle of a pattern longer than 1,024 loads in this version and not in
-  1.0.0 ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)).
+  `max_length`, by keyword. A pickle that this version makes of a pattern longer than 1,024 loads in
+  this version and not in 1.0.0, whose `parse_iregex` has no `max_length`
+  ([#18](https://github.com/ltr8-io/ltr8-iregex/issues/18)). A pickle of a pattern of 1,024 or fewer
+  is the pickle 1.0.0 makes, and either version reads the other's.
 - Fixed: a refusal that is pickled or copied keeps what a caller added to it, its notes and its
   attributes ([#24](https://github.com/ltr8-io/ltr8-iregex/issues/24)).
 - Fixed: a pattern that is an instance of a subclass of `str` is read as the `str` it is. Its own
